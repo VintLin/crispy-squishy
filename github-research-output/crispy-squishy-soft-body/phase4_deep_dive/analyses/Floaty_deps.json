@@ -1,0 +1,52 @@
+{
+  "repo_id": "Floaty",
+  "python": null,
+  "node": {
+    "source_file": "package.json",
+    "dependencies": {
+      "lil-gui": "^0.20.0",
+      "three": "^0.177.0"
+    },
+    "devDependencies": {
+      "@types/three": "^0.178.1",
+      "copy-webpack-plugin": "^13.0.0",
+      "cross-env": "^7.0.3",
+      "html-webpack-plugin": "^5.5.3",
+      "ts-loader": "^9.5.1",
+      "typescript": "^5.4.0",
+      "wasm-pack": "^0.13.1",
+      "webpack": "^5.97.1",
+      "webpack-cli": "^5.1.4",
+      "webpack-dev-server": "^4.15.1"
+    }
+  },
+  "rust": {
+    "dependencies": {
+      "wasm-bindgen": "0.2",
+      "rayon": "1.8",
+      "wasm-bindgen-rayon": "1.3"
+    },
+    "source_file": "Cargo.toml"
+  },
+  "go": null,
+  "system": [],
+  "ml_frameworks": [],
+  "all_packages": [
+    "@types/three",
+    "copy-webpack-plugin",
+    "cross-env",
+    "html-webpack-plugin",
+    "lil-gui",
+    "rayon",
+    "three",
+    "ts-loader",
+    "typescript",
+    "wasm-bindgen",
+    "wasm-bindgen-rayon",
+    "wasm-pack",
+    "webpack",
+    "webpack-cli",
+    "webpack-dev-server"
+  ],
+  "overlap_with": {}
+}

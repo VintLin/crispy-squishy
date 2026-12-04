@@ -1,0 +1,89 @@
+{
+  "repo_id": "unknown/unknown",
+  "total_files": 198,
+  "total_loc": 153624,
+  "languages": {
+    "JavaScript": 145133,
+    "JSON": 8259,
+    "Python": 189,
+    "YAML": 30,
+    "Markdown": 13
+  },
+  "key_files": [
+    "data/maps/untitled.json",
+    "lib/external/babel-browser.js",
+    "lib/external/d3.js",
+    "lib/external/dat.gui.js",
+    "lib/external/paper-full.js",
+    "lib/external/paper-path.js",
+    "lib/external/require.js",
+    "lib/external/system.src.js",
+    "lib/external/three.js",
+    "lib/external/toxiclibs.js",
+    "server.py"
+  ],
+  "entry_points": [
+    "server.py"
+  ],
+  "config_files": [
+    "package.json"
+  ],
+  "test_files": [
+    "data/audio/music/test/217741_vibe_timid_girl.mp3",
+    "data/audio/sounds/test/collectible.wav",
+    "data/audio/sounds/test/collectible_ref.txt",
+    "data/audio/sounds/test/cursor_sounds/water-bubble-high.wav",
+    "test/engine/map/component-test.js",
+    "test/engine/map/entity-test.js",
+    "test/engine/map/layer-test.js",
+    "test/engine/map/system-test.js",
+    "test/vector-test.js",
+    "test/vectortools-test.js"
+  ],
+  "doc_files": [
+    "README.md"
+  ],
+  "tree": "bloob/\n  .travis.yml\n  LICENSE_HEADER.txt\n  README.md\n  bloob.html\n  editor.html\n  game.css\n  gulpfile.js\n  karma.conf.js\n  package.json\n  server.py\n  test-main.js\n  data/\n    resources.txt\n    audio/\n      music/\n        test/\n          217741_vibe_timid_girl.mp3\n      sounds/\n        test/\n          collectible.wav\n          collectible_ref.txt\n          cursor_sounds/\n            water-bubble-high.wav\n    graphics/\n      crate.png\n      firefly1x1.png\n      firefly2x2.png\n      sample.png\n      terrain/\n        symbolic.png\n    maps/\n      MapToTestLoading.json\n      SecondMap.json\n      blub.json\n      blubblub.json\n      current.json\n      menu.json\n      title.json\n      transition.json\n      twoMaps - Copy.json\n      twoMaps.json\n      untitled.json\n      worlds/\n        worldselection.json\n    shapes/\n      groundshape.json\n      i.json\n      jellycube.json\n      particle.json\n  images/\n    bloob-debug-rendering.gif\n    bloob-impact-bounce.gif\n    bloob-tools-raw.png\n    bloob-tools.png\n  lib/\n    bloob.js\n    bootstrap.js\n    requireconfig.js\n    assets/\n      assetmanager.js\n      loadassembler.js\n      loader.js\n      resource.js\n    basic/\n      constants.js\n      gui.js\n      mapbuilder.js\n      shapebuilder.js\n      uniqueidgenerator.js\n      utils.js\n    behaviour/\n      trait.js\n      commands/\n        command.js\n      traits/\n        itrait.js\n        showcase/\n          basicguielement.js\n          blowup.js\n          controllableblob.js\n          firefly.js\n          jumpingcrate.js\n          movingground.js\n          stickiness.js\n    debug/\n      debug.css\n      debug.js\n      entities.js\n      layers.js\n      menu.js\n      option.js\n      panel.js\n      performance.js\n    editor/\n      action.js\n      editorbootstrap.js\n      editorgame.js\n      editorscene.js\n      server.js\n      wm.js\n      script/\n        config.js\n        edit-entities.js\n        edit-map.js\n        editor.css\n        editor.js\n        entities.js\n        evented-input.js\n        modal-dialogs.js\n        modaldialogpathselect.js\n        select-file-dropdown.js\n        tile-select.js\n        undo.js\n    engine/\n      domready.js\n      game.js\n      loop.js\n      main.js\n      trigger.js\n      core/\n        bloob.js\n        environment.js\n      input/\n        input.js\n        tool.js\n      map/\n        component.js\n        entity.js\n        layer.js\n        map.js\n        system.js\n      rendering/\n        animation.js\n        animationsheet.js\n        drawcallback.js\n        image.js\n        texture.js\n        texturemapping.js\n        drawcallbacks/\n          fireflysmall.js\n          idrawcallback.js\n          vectorgraphics.js\n        renderer/\n          combinedrenderer.js\n          configuration.js\n        texture/\n          smarttexture.js\n        vector/\n          text/\n            areatext.js\n            pathtext.js\n            pointtext.js\n      scene/\n        mapscene.js\n        scene.js\n        scenestack.js\n        titlescene.js\n      time/\n        time.js\n        timer.js\n      view/\n        camera.js\n        canvas.js\n        viewport.js\n    external/\n      babel-browser.js\n      d3.js\n      dat.gui.js\n      jquery-ui-1.8.1.custom.min.js\n      jquery.js\n      libraryextensions.js\n      miniclass.js\n      paper-full.js\n      paper-path.js\n      preloadjs-0.4.1.min.js\n      require.js\n      screenfull.js\n      stats.js\n      system.src.js\n      three.js\n      toxiclibs.js\n      tweenjs-0.5.1.min.js\n      underscore.js\n    logic/\n      teleport.js\n    messaging/\n      eventmanager.js\n    num/\n      affinetransformation.js\n      constants.js\n      num.js\n      vector2.js\n      vectortools.js\n      path/\n        curve.js\n        line.js\n        path.js\n        pathfitter.js\n        pathflattener.js\n  ... (truncated)",
+  "file_size_top10": [
+    [
+      "lib/external/babel-browser.js",
+      57424
+    ],
+    [
+      "lib/external/three.js",
+      23009
+    ],
+    [
+      "lib/external/toxiclibs.js",
+      15581
+    ],
+    [
+      "lib/external/paper-full.js",
+      11602
+    ],
+    [
+      "lib/external/paper-path.js",
+      10573
+    ],
+    [
+      "data/maps/untitled.json",
+      6156
+    ],
+    [
+      "lib/external/d3.js",
+      3526
+    ],
+    [
+      "lib/external/system.src.js",
+      3401
+    ],
+    [
+      "lib/external/dat.gui.js",
+      2686
+    ],
+    [
+      "lib/external/require.js",
+      1806
+    ]
+  ]
+}

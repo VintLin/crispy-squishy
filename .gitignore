@@ -1,0 +1,13 @@
+node_modules
+dist
+.DS_Store
+.research-*.png
+.qa-*.png
+.after-*.png
+.before-*.png
+.qa-*.png
+qa-*.png
+.env
+.env.*
+!.env.example
+*.png

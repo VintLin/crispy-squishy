@@ -1,0 +1,73 @@
+{
+  "repo_id": "unknown/unknown",
+  "total_files": 35,
+  "total_loc": 2258,
+  "languages": {
+    "TypeScript": 2128,
+    "JSON": 87,
+    "Markdown": 43
+  },
+  "key_files": [
+    "lib/metadata.ts",
+    "lib/site-config.ts",
+    "src/jelly-slider/camera.ts",
+    "src/jelly-slider/dataTypes.ts",
+    "src/jelly-slider/events.ts",
+    "src/jelly-slider/index.ts",
+    "src/jelly-slider/numbers.ts",
+    "src/jelly-slider/slider.ts",
+    "src/jelly-slider/taa.ts",
+    "src/jelly-slider/utils.ts"
+  ],
+  "entry_points": [],
+  "config_files": [
+    "package.json"
+  ],
+  "test_files": [],
+  "doc_files": [
+    "README.md"
+  ],
+  "tree": "jelly-slider/\n  .gitignore\n  LICENSE\n  README.md\n  bun.lock\n  eslint.config.mjs\n  next.config.ts\n  package.json\n  postcss.config.mjs\n  tsconfig.json\n  app/\n    favicon.ico\n    globals.css\n    layout.tsx\n    manifest.ts\n    page.tsx\n    robots.ts\n    sitemap.ts\n  components/\n    JellySlider.tsx\n    JsonLd.tsx\n  lib/\n    metadata.ts\n    site-config.ts\n  public/\n    file.svg\n    globe.svg\n    next.svg\n    og.png\n    vercel.svg\n    window.svg\n  src/\n    jelly-slider/\n      camera.ts\n      constants.ts\n      dataTypes.ts\n      events.ts\n      index.ts\n      numbers.ts\n      slider.ts\n      taa.ts\n      utils.ts",
+  "file_size_top10": [
+    [
+      "src/jelly-slider/index.ts",
+      925
+    ],
+    [
+      "src/jelly-slider/slider.ts",
+      389
+    ],
+    [
+      "src/jelly-slider/taa.ts",
+      140
+    ],
+    [
+      "lib/metadata.ts",
+      136
+    ],
+    [
+      "src/jelly-slider/camera.ts",
+      127
+    ],
+    [
+      "src/jelly-slider/events.ts",
+      78
+    ],
+    [
+      "lib/site-config.ts",
+      67
+    ],
+    [
+      "src/jelly-slider/utils.ts",
+      62
+    ],
+    [
+      "src/jelly-slider/numbers.ts",
+      60
+    ],
+    [
+      "src/jelly-slider/dataTypes.ts",
+      54
+    ]
+  ]
+}

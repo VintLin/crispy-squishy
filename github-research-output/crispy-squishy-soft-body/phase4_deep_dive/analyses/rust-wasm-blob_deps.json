@@ -1,0 +1,24 @@
+{
+  "repo_id": "rust-wasm-blob",
+  "python": null,
+  "node": {
+    "source_file": "package.json",
+    "dependencies": {
+      "gyronorm": "^2.0.6",
+      "next": "^10.1.3",
+      "react": "^17.0.2",
+      "react-dom": "^17.0.2"
+    }
+  },
+  "rust": null,
+  "go": null,
+  "system": [],
+  "ml_frameworks": [],
+  "all_packages": [
+    "gyronorm",
+    "next",
+    "react",
+    "react-dom"
+  ],
+  "overlap_with": {}
+}

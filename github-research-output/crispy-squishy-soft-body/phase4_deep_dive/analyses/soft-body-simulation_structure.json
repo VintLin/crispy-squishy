@@ -1,0 +1,74 @@
+{
+  "repo_id": "unknown/unknown",
+  "total_files": 24,
+  "total_loc": 3004,
+  "languages": {
+    "JavaScript": 2299,
+    "JSON": 693,
+    "Markdown": 12
+  },
+  "key_files": [
+    "js/components/ball.js",
+    "js/components/rigid-body.js",
+    "js/components/soft-body.js",
+    "js/index.js",
+    "js/libs/ammo.wasm.js",
+    "js/materials.js",
+    "js/systems/rigid-body-system.js",
+    "js/systems/simulation-system.js",
+    "js/systems/soft-body-system.js",
+    "package-lock.json"
+  ],
+  "entry_points": [],
+  "config_files": [
+    "package.json"
+  ],
+  "test_files": [],
+  "doc_files": [
+    "README.md",
+    "docs/soft-body-demo.gif"
+  ],
+  "tree": "soft-body-simulation/\n  .editorconfig\n  .gitignore\n  README.md\n  package-lock.json\n  package.json\n  rollup.config.dev.js\n  rollup.config.js\n  server.mjs\n  docs/\n    soft-body-demo.gif\n  js/\n    index.js\n    materials.js\n    components/\n      ball.js\n      index.js\n      object-3d.js\n      physics-world.js\n      rigid-body.js\n      scene.js\n      soft-body.js\n    libs/\n      ammo.wasm.js\n    systems/\n      ball-system.js\n      index.js\n      rigid-body-system.js\n      simulation-system.js\n      soft-body-system.js",
+  "file_size_top10": [
+    [
+      "js/libs/ammo.wasm.js",
+      812
+    ],
+    [
+      "package-lock.json",
+      658
+    ],
+    [
+      "js/index.js",
+      383
+    ],
+    [
+      "js/materials.js",
+      370
+    ],
+    [
+      "js/systems/soft-body-system.js",
+      159
+    ],
+    [
+      "js/systems/simulation-system.js",
+      111
+    ],
+    [
+      "js/components/soft-body.js",
+      101
+    ],
+    [
+      "js/components/rigid-body.js",
+      71
+    ],
+    [
+      "js/systems/rigid-body-system.js",
+      69
+    ],
+    [
+      "js/components/ball.js",
+      42
+    ]
+  ]
+}

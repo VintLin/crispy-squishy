@@ -1,0 +1,82 @@
+{
+  "repo_id": "unknown/unknown",
+  "total_files": 139,
+  "total_loc": 5230,
+  "languages": {
+    "JavaScript": 5110,
+    "Markdown": 61,
+    "JSON": 46,
+    "Shell": 13
+  },
+  "key_files": [
+    "static/js/components/GraphComponent.js",
+    "static/js/controllers/AudioController.js",
+    "static/js/controllers/IndexController.js",
+    "static/js/items/Dust.js",
+    "static/js/items/Medusae.js",
+    "static/js/post-processing/LensDirtPass.js",
+    "static/js/post-processing/LensDirtTexture.js",
+    "static/js/scenes/MainScene.js",
+    "static/lib-extras/three/controls/TrackballControls.js",
+    "static/lib-extras/three/shaders/SSAOShader.js"
+  ],
+  "entry_points": [],
+  "config_files": [
+    "package.json"
+  ],
+  "test_files": [
+    "static/tests/.jshintrc",
+    "static/tests/assert/close-enough.js",
+    "static/tests/assert/equal-array.js",
+    "static/tests/assert/range.js",
+    "static/tests/constraints/LocalPlaneConstraint.js",
+    "static/tests/post-processing/LensDirtPass.js",
+    "static/tests/tests.js"
+  ],
+  "doc_files": [
+    "README.md"
+  ],
+  "tree": "particulate-medusae/\n  .bowerrc\n  .editorconfig\n  .gitattributes\n  .gitignore\n  .jshintrc\n  Gruntfile.js\n  LICENSE\n  README.md\n  bower.json\n  index.html\n  package.json\n  postinstall.sh\n  grunt/\n    config/\n      autoprefixer.js\n      clean.js\n      connect.js\n      copy.js\n      handlebars.js\n      haychtml.js\n      jshint.js\n      neuter.js\n      notify.js\n      sass.js\n      uglify.js\n      watch.js\n    tasks/\n      .gitkeep\n      shaderChunks.js\n  pages/\n    _base.html\n    index.html\n  static/\n    audio/\n      bg-loop.mp3\n      bg-loop.ogg\n      bubbles-1.mp3\n      bubbles-1.ogg\n      bubbles-2.mp3\n      bubbles-2.ogg\n      buzz-wave-2.mp3\n      buzz-wave-2.ogg\n      buzz-wave-4.mp3\n      buzz-wave-4.ogg\n    glsl/\n      shader-chunks/\n        lerp_pos_pars_vertex.glsl\n        lerp_pos_vertex.glsl\n      shaders/\n        alpha-frag.glsl\n        alpha-vert.glsl\n        basic-frag.glsl\n        basic-point-frag.glsl\n        basic-vert.glsl\n        bulb-frag.glsl\n        dust-frag.glsl\n        dust-vert.glsl\n        gel-frag.glsl\n        gel-vert.glsl\n        lerp-point-vert.glsl\n        lerp-vert.glsl\n        normal-vert.glsl\n        tail-frag.glsl\n        tentacle-frag.glsl\n        tentacle-vert.glsl\n        uvs-frag.glsl\n    img/\n      favicon.ico\n    js/\n      app.js\n      libs.js\n      application/\n        App.js\n      components/\n        ColorComponent.js\n        GraphComponent.js\n        ModalComponent.js\n        ToggleComponent.js\n      constraints/\n        LocalPlaneConstraint.js\n      controllers/\n        AudioController.js\n        IndexController.js\n        TestController.js\n      forces/\n        PointRepulsorForce.js\n      items/\n        Dust.js\n        Medusae.js\n      materials/\n        AlphaMaterial.js\n        BulbMaterial.js\n        DustMaterial.js\n        GelMaterial.js\n        LerpMaterial.js\n        LerpPointMaterial.js\n        ShaderMaterial.js\n        TailMaterial.js\n        TentacleMaterial.js\n        UVMaterial.js\n      post-processing/\n        LensDirtPass.js\n        LensDirtTexture.js\n      scenes/\n        MainScene.js\n      utils/\n        Dispatcher.js\n        Faces.js\n        Features.js\n        Format.js\n        Geometry.js\n        KeyDelegator.js\n        Links.js\n        Looper.js\n        Tweens.js\n    lib-extras/\n      three/\n        .editorconfig\n        controls/\n          TrackballControls.js\n        geometries/\n          PlaneBufferGeometry.js\n          SphereBufferGeometry.js\n        postprocessing/\n          BloomPass.js\n          BokehPass.js\n          EffectComposer.js\n          FilmPass.js\n          MaskPass.js\n          RenderPass.js\n          SavePass.js\n          ShaderPass.js\n          TexturePass.js\n        shaders/\n          BasicShader.js\n          BleachBypassShader.js\n          BokehShader.js\n          ConvolutionShader.js\n          CopyShader.js\n          FXAAShader.js\n          HorizontalBlurShader.js\n          HorizontalTiltShiftShader.js\n          HueSaturationShader.js\n          LuminosityShader.js\n          NormalMapShader.js\n          SSAOShader.js\n          VerticalBlurShader.js\n          VerticalTiltShiftShader.js\n          VignetteShader.js\n    scss/\n      style.scss\n      tests.scss\n      apps/\n        _application.scss\n        _index.scss\n      components/\n        _color.scss\n        _controls.scss\n        _graph.scss\n      helpers/\n        _colors.scss\n        _mixins.scss\n        _type.scss\n    tests/\n      .jshintrc\n      tests.js\n      assert/\n        close-enough.js\n        equal-array.js\n        range.js\n      constraints/\n        LocalPlaneConstraint.js\n      post-processing/\n        LensDirtPass.js",
+  "file_size_top10": [
+    [
+      "static/js/items/Medusae.js",
+      874
+    ],
+    [
+      "static/js/scenes/MainScene.js",
+      429
+    ],
+    [
+      "static/lib-extras/three/controls/TrackballControls.js",
+      344
+    ],
+    [
+      "static/js/controllers/AudioController.js",
+      216
+    ],
+    [
+      "static/js/post-processing/LensDirtPass.js",
+      193
+    ],
+    [
+      "static/lib-extras/three/shaders/SSAOShader.js",
+      141
+    ],
+    [
+      "static/js/components/GraphComponent.js",
+      112
+    ],
+    [
+      "static/js/post-processing/LensDirtTexture.js",
+      102
+    ],
+    [
+      "static/js/controllers/IndexController.js",
+      95
+    ],
+    [
+      "static/js/items/Dust.js",
+      87
+    ]
+  ]
+}

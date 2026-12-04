@@ -1,0 +1,91 @@
+{
+  "repo_id": "unknown/unknown",
+  "total_files": 45,
+  "total_loc": 10258,
+  "languages": {
+    "JavaScript": 6275,
+    "TypeScript": 2651,
+    "JSON": 1242,
+    "Markdown": 90
+  },
+  "key_files": [
+    "docs/assets/index-CTfmM08T.js",
+    "docs/fable/src/art.js",
+    "docs/fable/src/main.js",
+    "package-lock.json",
+    "public/fable/src/art.js",
+    "public/fable/src/main.js",
+    "src/holographicShader.ts",
+    "src/main.ts",
+    "src/ticketTextureGenerator.ts",
+    "src/verletPaperEngine.ts"
+  ],
+  "entry_points": [],
+  "config_files": [
+    "package.json"
+  ],
+  "test_files": [],
+  "doc_files": [
+    "PROMPT.md",
+    "README.md",
+    "docs/argon/index.html",
+    "docs/assets/index-BE0r__2f.css",
+    "docs/assets/index-CTfmM08T.js",
+    "docs/fable/index.html",
+    "docs/fable/og.jpg",
+    "docs/fable/src/art.js",
+    "docs/fable/src/audio.js",
+    "docs/fable/src/main.js",
+    "docs/fable/src/paper.js",
+    "docs/fable/src/spec.js",
+    "docs/fable/src/tear.js",
+    "docs/fable/src/ticket.js",
+    "docs/fable/vendor/three.core.min.js",
+    "docs/fable/vendor/three.module.min.js",
+    "docs/index.html",
+    "docs/og.jpg"
+  ],
+  "tree": "ticket-tear/\n  .gitignore\n  PROMPT.md\n  README.md\n  index.html\n  package-lock.json\n  package.json\n  tsconfig.json\n  vite.config.ts\n  docs/\n    index.html\n    og.jpg\n    argon/\n      index.html\n    assets/\n      index-BE0r__2f.css\n      index-CTfmM08T.js\n    fable/\n      index.html\n      og.jpg\n      src/\n        art.js\n        audio.js\n        main.js\n        paper.js\n        spec.js\n        tear.js\n        ticket.js\n      vendor/\n        three.core.min.js\n        three.module.min.js\n  media/\n    tear.gif\n  public/\n    og.jpg\n    argon/\n      index.html\n    fable/\n      index.html\n      og.jpg\n      src/\n        art.js\n        audio.js\n        main.js\n        paper.js\n        spec.js\n        tear.js\n        ticket.js\n      vendor/\n        three.core.min.js\n        three.module.min.js\n  src/\n    holographicShader.ts\n    main.ts\n    soundEngine.ts\n    style.css\n    ticketTextureGenerator.ts\n    types.ts\n    verletPaperEngine.ts",
+  "file_size_top10": [
+    [
+      "docs/assets/index-CTfmM08T.js",
+      3923
+    ],
+    [
+      "package-lock.json",
+      1204
+    ],
+    [
+      "src/verletPaperEngine.ts",
+      834
+    ],
+    [
+      "src/ticketTextureGenerator.ts",
+      769
+    ],
+    [
+      "src/main.ts",
+      573
+    ],
+    [
+      "docs/fable/src/main.js",
+      362
+    ],
+    [
+      "public/fable/src/main.js",
+      362
+    ],
+    [
+      "src/holographicShader.ts",
+      267
+    ],
+    [
+      "docs/fable/src/art.js",
+      209
+    ],
+    [
+      "public/fable/src/art.js",
+      209
+    ]
+  ]
+}

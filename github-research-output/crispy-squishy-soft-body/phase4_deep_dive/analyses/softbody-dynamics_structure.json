@@ -1,0 +1,35 @@
+{
+  "repo_id": "unknown/unknown",
+  "total_files": 5,
+  "total_loc": 381,
+  "languages": {
+    "JavaScript": 376,
+    "Markdown": 5
+  },
+  "key_files": [
+    "README.md",
+    "demo.js",
+    "softbody.js"
+  ],
+  "entry_points": [],
+  "config_files": [],
+  "test_files": [],
+  "doc_files": [
+    "README.md"
+  ],
+  "tree": "softbody-dynamics/\n  LICENSE\n  README.md\n  demo.js\n  index.html\n  softbody.js",
+  "file_size_top10": [
+    [
+      "softbody.js",
+      279
+    ],
+    [
+      "demo.js",
+      97
+    ],
+    [
+      "README.md",
+      5
+    ]
+  ]
+}

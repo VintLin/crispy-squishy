@@ -1,0 +1,54 @@
+{
+  "repo_id": "jelly-slider",
+  "python": null,
+  "node": {
+    "source_file": "package.json",
+    "dependencies": {
+      "@next/third-parties": "^16.1.6",
+      "@typegpu/noise": "^0.9.0",
+      "@typegpu/sdf": "^0.9.0",
+      "@vercel/analytics": "^1.6.1",
+      "next": "16.1.6",
+      "react": "19.2.3",
+      "react-dom": "19.2.3",
+      "typegpu": "^0.9.0",
+      "wgpu-matrix": "^3.4.0"
+    },
+    "devDependencies": {
+      "@tailwindcss/postcss": "^4",
+      "@types/node": "^20",
+      "@types/react": "^19",
+      "@types/react-dom": "^19",
+      "eslint": "^9",
+      "eslint-config-next": "16.1.6",
+      "tailwindcss": "^4",
+      "typescript": "^5",
+      "unplugin-typegpu": "^0.9.0"
+    }
+  },
+  "rust": null,
+  "go": null,
+  "system": [],
+  "ml_frameworks": [],
+  "all_packages": [
+    "@next/third-parties",
+    "@tailwindcss/postcss",
+    "@typegpu/noise",
+    "@typegpu/sdf",
+    "@types/node",
+    "@types/react",
+    "@types/react-dom",
+    "@vercel/analytics",
+    "eslint",
+    "eslint-config-next",
+    "next",
+    "react",
+    "react-dom",
+    "tailwindcss",
+    "typegpu",
+    "typescript",
+    "unplugin-typegpu",
+    "wgpu-matrix"
+  ],
+  "overlap_with": {}
+}
