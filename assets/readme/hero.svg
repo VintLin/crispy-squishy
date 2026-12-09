@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" width="960" height="320">
+  <defs>
+    <style>
+      .t { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", -apple-system, sans-serif; }
+      .mono { font-family: "DM Mono", "SFMono-Regular", Menlo, Monaco, Consolas, monospace; }
+      .pill-txt { font-size: 11.5px; font-weight: 700; fill: #FFFFFF; letter-spacing: 0.4px; }
+      .hero-title { font-size: 34px; font-weight: 800; font-style: italic; fill: #0F172A; }
+      .hero-sub { font-size: 15px; font-weight: 500; fill: #475569; }
+      .chip { font-size: 12px; font-weight: 700; }
+      .st { font-size: 11.5px; font-weight: 700; fill: #0F172A; }
+      .sub { font-size: 10.5px; font-weight: 500; fill: #64748B; }
+      .icon { stroke: #1E293B; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+  </defs>
+
+  <rect x="0.5" y="0.5" width="959" height="319" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+
+  <g transform="translate(48, 42)">
+    <rect x="0" y="0" width="166" height="24" rx="12" fill="#EA580C"/>
+    <text x="83" y="16" text-anchor="middle" class="mono pill-txt">THREE.JS · PBD PHYSICS</text>
+
+    <text x="0" y="70" class="t hero-title">Crispy Squishy</text>
+    <text x="0" y="106" class="t hero-sub">运行在浏览器内的三维脆皮捏捏交互模拟器，</text>
+    <text x="0" y="130" class="t hero-sub">结合 Three.js 壳体渲染与自定义低分辨率 PBD 物理引擎。</text>
+
+    <rect x="0"   y="156" width="114" height="30" rx="8" fill="#FFF7ED" stroke="#EA580C" stroke-width="1.4"/>
+    <text x="57"  y="176" text-anchor="middle" class="t chip" style="fill:#9A3412;">三维脆壳断裂</text>
+
+    <rect x="126" y="156" width="118" height="30" rx="8" fill="#EFF6FF" stroke="#3B82F6" stroke-width="1.4"/>
+    <text x="185" y="176" text-anchor="middle" class="t chip" style="fill:#1E40AF;">实时揉捏融合</text>
+
+    <rect x="256" y="156" width="116" height="30" rx="8" fill="#F0FDF4" stroke="#16A34A" stroke-width="1.4"/>
+    <text x="314" y="176" text-anchor="middle" class="t chip" style="fill:#166534;">纯前端无依赖</text>
+
+    <rect x="0" y="202" width="372" height="38" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.4"/>
+    <text x="16" y="226" class="mono" style="font-size:12px;font-weight:600;fill:#0F172A;">http://127.0.0.1:4174/crispy-squishy/</text>
+  </g>
+
+  <!-- Right Column: 5-Stage Physics State Machine -->
+  <g transform="translate(524, 38)">
+    <rect width="388" height="244" rx="12" fill="#F8FAFC" stroke="#1E293B" stroke-width="1.6"/>
+    <text x="20" y="28" class="mono sub">INTERACTION STATE MACHINE</text>
+
+    <rect x="20"  y="48" width="106" height="58" rx="8" fill="#FFF7ED" stroke="#EA580C" stroke-width="1.5"/>
+    <text x="73"  y="72" text-anchor="middle" class="mono st" style="fill:#9A3412;">1. intact</text>
+    <text x="73"  y="90" text-anchor="middle" class="t sub">完整脆壳</text>
+
+    <polygon points="134,72 142,77 134,82" fill="#1E293B"/>
+
+    <rect x="148" y="48" width="106" height="58" rx="8" fill="#FDF2F8" stroke="#EC4899" stroke-width="1.5"/>
+    <text x="201" y="72" text-anchor="middle" class="mono st" style="fill:#9D174D;">2. rupturing</text>
+    <text x="201" y="90" text-anchor="middle" class="t sub">受压裂纹</text>
+
+    <polygon points="262,72 270,77 262,82" fill="#1E293B"/>
+
+    <rect x="276" y="48" width="92" height="58" rx="8" fill="#EFF6FF" stroke="#3B82F6" stroke-width="1.5"/>
+    <text x="322" y="72" text-anchor="middle" class="mono st" style="fill:#1E40AF;">3. crumbled</text>
+    <text x="322" y="90" text-anchor="middle" class="t sub">壳体碎裂</text>
+
+    <!-- Bottom row -->
+    <rect x="54"  y="142" width="128" height="62" rx="8" fill="#E0F7FA" stroke="#06B6D4" stroke-width="1.5"/>
+    <text x="118" y="168" text-anchor="middle" class="mono st" style="fill:#155E75;">4. kneading</text>
+    <text x="118" y="186" text-anchor="middle" class="t sub">PBD 揉捏形变</text>
+
+    <polygon points="194,168 202,173 194,178" fill="#1E293B"/>
+
+    <rect x="212" y="142" width="128" height="62" rx="8" fill="#F0FDF4" stroke="#16A34A" stroke-width="1.5"/>
+    <text x="276" y="168" text-anchor="middle" class="mono st" style="fill:#166534;">5. merged</text>
+    <text x="276" y="186" text-anchor="middle" class="t sub">面团融合完成</text>
+  </g>
+</svg>
