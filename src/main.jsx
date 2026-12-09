@@ -1,109 +1,48 @@
 import { StrictMode, useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { SQUISHY_COLLECTION, SURFACE_EFFECTS } from "./squishyCollection";
+import { SquishySound } from "./squishySound";
 import { CrispyThreeSimulation } from "./threeCrispySquishy";
 import "./styles.css";
 
-const shapes = [
-  {
-    id: "rice-cake",
-    emoji: "🍘",
-    name: { zh: "脆米团", en: "Rice puff" },
-    note: { zh: "轻轻一捏，先脆后软。", en: "Crisp first, soft after." },
-    color: "#f3ba65",
-    colorDark: "#b7683c",
-    highlight: "#fff1c9",
-    face: "·ᴗ·"
-  },
-  {
-    id: "strawberry",
-    emoji: "🍓",
-    name: { zh: "草莓软糖", en: "Berry gummy" },
-    note: { zh: "圆滚滚的果香外壳。", en: "A round berry shell." },
-    color: "#f7837c",
-    colorDark: "#9d3f56",
-    highlight: "#ffd6b7",
-    face: "˶ᵔ ᵕ ᵔ˶"
-  },
-  {
-    id: "bear",
-    emoji: "🐻",
-    name: { zh: "焦糖小熊", en: "Caramel bear" },
-    note: { zh: "耳朵会随着压力摇晃。", en: "Its ears wobble with pressure." },
-    color: "#c98158",
-    colorDark: "#704239",
-    highlight: "#f7d59f",
-    face: "ᵔᴥᵔ"
-  },
-  {
-    id: "cream-bun",
-    emoji: "🥯",
-    name: { zh: "奶油圈圈", en: "Cream ring" },
-    note: { zh: "软软的中心正在回弹。", en: "The soft center bounces back." },
-    color: "#d9a77b",
-    colorDark: "#765047",
-    highlight: "#fff0c9",
-    face: "◡̈"
+function ShapeThumbnail({ id }) {
+  if (id === "jelly") {
+    return (
+      <svg viewBox="0 0 80 52" aria-hidden="true" className="shape-thumbnail">
+        <path d="M10 18L25 9L69 13L69 36L53 45L10 40Z" fill="#96d5e4" />
+        <path d="M10 18L25 9L69 13L53 23Z" fill="#c9eef3" />
+        <path d="M53 23L69 13L69 36L53 45Z" fill="#ffffff" opacity="0.16" />
+        <path d="M28 18L31 25L38 27L31 29L28 36L26 29L19 27L26 25Z" fill="#fff" />
+        <circle cx="49" cy="17" r="2" fill="#fff" />
+      </svg>
+    );
   }
-];
-
-const messages = {
-  zh: {
-    language: "中文",
-    languageAction: "切换到英文",
-    eyebrow: "一个小小的触感实验",
-    title: "脆皮捏捏",
-    subtitle: "长按，让面团在指尖下慢慢下陷。",
-    stageLabel: "脆皮捏捏互动区",
-    stageHint: "长按并拖动，放开后保留部分形变",
-    reset: "复原",
-    theme: "夜间模式",
-    sound: "声音",
-    fullscreen: "全屏",
-    collection: "选择一个捏捏",
-    collectionNote: "每一种都有自己的脆响和回弹手感。",
-    status: {
-      idle: "等你来捏",
-      pressing: "正在下陷",
-      cracked: "正在下陷",
-      released: "形变保留"
-    },
-    pressure: "压力",
-    count: "捏捏次数",
-    instruction: "按住主体，面团会随着时间逐渐下陷。",
-    made: "一款本地运行的小实验",
-    footer: "Crispy Squishy / 2026"
-  },
-  en: {
-    language: "EN",
-    languageAction: "Switch to Chinese",
-    eyebrow: "A tiny tactile experiment",
-    title: "Crispy Squishy",
-    subtitle: "Hold it down and let the dough slowly sink under your finger.",
-    stageLabel: "Crispy squishy play area",
-    stageHint: "Press and drag. Part of the shape stays deformed.",
-    reset: "Reset",
-    theme: "Night mode",
-    sound: "Sound",
-    fullscreen: "Fullscreen",
-    collection: "Choose a squishy",
-    collectionNote: "Each one has its own crunch and bounce.",
-    status: {
-      idle: "Ready to squish",
-      pressing: "Sinking under pressure",
-      cracked: "Sinking under pressure",
-      released: "The shape stays"
-    },
-    pressure: "Pressure",
-    count: "Squeezes",
-    instruction: "Hold the body and let the dough slowly deform.",
-    made: "A small local experiment",
-    footer: "Crispy Squishy / 2026"
+  if (id === "drop") {
+    return (
+      <svg viewBox="0 0 80 52" aria-hidden="true" className="shape-thumbnail">
+        <path d="M40 4C36 14 17 25 18 35C19 53 61 53 62 35C63 25 44 14 40 4Z" fill="#92cde3" />
+        <path d="M31 26Q23 34 29 40" fill="none" stroke="#e9fcff" strokeWidth="4" strokeLinecap="round" />
+        <path d="M49 28L51 33L56 35L51 37L49 42L47 37L42 35L47 33Z" fill="#fff9ef" />
+      </svg>
+    );
   }
-};
-
-function getInitialLanguage() {
-  const lang = new URLSearchParams(window.location.search).get("lang");
-  return lang === "en" ? "en" : "zh";
+  if (id === "cheese") {
+    return (
+      <svg viewBox="0 0 80 52" aria-hidden="true" className="shape-thumbnail">
+        <path d="M10 25L42 9L69 24V43L10 43Z" fill="#e2a83b" />
+        <path d="M10 25L42 9L69 24Z" fill="#ffe087" />
+        <circle cx="24" cy="33" r="5" fill="#b7802c" />
+        <circle cx="51" cy="35" r="6" fill="#b7802c" />
+        <ellipse cx="41" cy="21" rx="5" ry="2.7" fill="#d79730" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 80 52" aria-hidden="true" className="shape-thumbnail">
+      <ellipse cx="40" cy="29" rx="28" ry="18" fill="#b8a5ef" />
+      <ellipse cx="32" cy="21" rx="16" ry="7" fill="#d7c7ff" opacity="0.5" />
+    </svg>
+  );
 }
 
 function Icon({ name }) {
@@ -113,9 +52,8 @@ function Icon({ name }) {
     volume: "M11 5 6 9H3v6h3l5 4V5Zm4.5 3.5a5 5 0 0 1 0 7M18 5a9 9 0 0 1 0 14",
     mute: "M11 5 6 9H3v6h3l5 4V5Zm5 6 5 5m0-5-5 5",
     fullscreen: "M8 3H3v5m13-5h5v5M8 21H3v-5m13 5h5v-5",
-    arrow: "M5 12h14m-6-6 6 6-6 6",
-    rotate: "M20 11a8 8 0 1 0 1 4m-1-10v6h-6",
-    soundWave: "M4 10v4m4-7v10m4-13v16m4-13v10m4-7v4"
+    reset: "M4 10a8 8 0 1 1 2 7M4 4v6h6",
+    rotate: "M19 9c-1-3-13-3-14 0s12 6 14 2M16 7l3 2-3 3M5 15v2c0 4 14 4 14 0v-2",
   };
 
   return (
@@ -126,165 +64,113 @@ function Icon({ name }) {
 }
 
 function App() {
-  const [language, setLanguage] = useState(getInitialLanguage);
-  const [shapeId, setShapeId] = useState(shapes[0].id);
+  const [itemId, setItemId] = useState(SQUISHY_COLLECTION[0].id);
+  const [effect, setEffect] = useState("clear");
   const [status, setStatus] = useState("idle");
-  const [pressure, setPressure] = useState(0);
   const [isDark, setIsDark] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
-  const [isInteracting, setIsInteracting] = useState(false);
+
   const stageRef = useRef(null);
   const canvasRef = useRef(null);
   const simulationRef = useRef(null);
-  const releaseTimerRef = useRef(null);
-  const audioContextRef = useRef(null);
+  const soundRef = useRef(null);
   const soundEnabledRef = useRef(soundEnabled);
   const isInteractingRef = useRef(false);
   const activePointerIdRef = useRef(null);
 
-  const text = messages[language];
-  const selectedShape = shapes.find((shape) => shape.id === shapeId) ?? shapes[0];
-
-  const playSound = useCallback((kind) => {
-    if (!soundEnabledRef.current) {
-      return;
-    }
-
-    const AudioContext = window.AudioContext || window.webkitAudioContext;
-
-    if (!AudioContext) {
-      return;
-    }
-
-    if (!audioContextRef.current) {
-      audioContextRef.current = new AudioContext();
-    }
-
-    const context = audioContextRef.current;
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    const now = context.currentTime;
-
-    oscillator.type = kind === "crack" ? "square" : "sine";
-    oscillator.frequency.setValueAtTime(kind === "crack" ? 120 : 210, now);
-    oscillator.frequency.exponentialRampToValueAtTime(kind === "crack" ? 52 : 150, now + 0.12);
-    gain.gain.setValueAtTime(kind === "crack" ? 0.045 : 0.018, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-    oscillator.connect(gain);
-    gain.connect(context.destination);
-    oscillator.start(now);
-    oscillator.stop(now + 0.16);
-  }, []);
+  const selectedItem = SQUISHY_COLLECTION.find((item) => item.id === itemId) ?? SQUISHY_COLLECTION[0];
 
   useEffect(() => {
     soundEnabledRef.current = soundEnabled;
+    if (!soundRef.current) return;
+    if (!soundEnabled) {
+      void soundRef.current.disable();
+      if (simulationRef.current) simulationRef.current.soundFeedback = undefined;
+    }
   }, [soundEnabled]);
 
-  const getRelativePoint = useCallback((clientX, clientY) => {
-    return { x: clientX, y: clientY };
-  }, []);
-
-  const startPress = useCallback((clientX, clientY) => {
-    window.clearTimeout(releaseTimerRef.current);
-    const point = getRelativePoint(clientX, clientY);
-    const started = simulationRef.current?.pointerDown(point.x, point.y);
-
-    if (!started) {
-      return false;
+  const ensureSound = useCallback(async () => {
+    if (!soundEnabledRef.current) return;
+    if (!soundRef.current) {
+      soundRef.current = new SquishySound();
     }
-
-    isInteractingRef.current = true;
-    setIsInteracting(true);
-    setStatus("pressing");
-    setPressure(0);
-    playSound("press");
-    return true;
-  }, [getRelativePoint, playSound]);
-
-  const movePress = useCallback((clientX, clientY) => {
-    const point = getRelativePoint(clientX, clientY);
-    simulationRef.current?.pointerMove(point.x, point.y);
-    setPressure(Math.round((simulationRef.current?.pointer.pressure ?? 0) * 100));
-  }, [getRelativePoint]);
-
-  const releasePress = useCallback(() => {
-    if (!isInteractingRef.current) {
-      return;
+    const sound = soundRef.current;
+    sound.resume();
+    if (!sound.enabled) {
+      const ready = await sound.enable();
+      if (ready && simulationRef.current) {
+        simulationRef.current.soundFeedback = (shape, pressure) => sound.update(shape, pressure);
+      }
+    } else if (simulationRef.current && !simulationRef.current.soundFeedback) {
+      simulationRef.current.soundFeedback = (shape, pressure) => sound.update(shape, pressure);
     }
-
-    simulationRef.current?.pointerUp();
-    isInteractingRef.current = false;
-    setIsInteracting(false);
-    setStatus("released");
-    releaseTimerRef.current = window.setTimeout(() => {
-      setStatus("idle");
-      setPressure(0);
-    }, 760);
-  }, [isInteracting]);
-
-  const reset = useCallback(() => {
-    window.clearTimeout(releaseTimerRef.current);
-    simulationRef.current?.reset();
-    isInteractingRef.current = false;
-    setStatus("idle");
-    setPressure(0);
   }, []);
 
   const handlePointerDown = (event) => {
+    if (event.button !== 0) return;
+    void ensureSound();
+    const started = simulationRef.current?.pointerDown(event.clientX, event.clientY);
+    if (!started) return;
     activePointerIdRef.current = event.pointerId;
     event.currentTarget.setPointerCapture(event.pointerId);
-    startPress(event.clientX, event.clientY);
+    isInteractingRef.current = true;
   };
 
   const handlePointerMove = (event) => {
-    if (!isInteractingRef.current || activePointerIdRef.current !== event.pointerId) {
-      return;
-    }
-
-    movePress(event.clientX, event.clientY);
+    if (!isInteractingRef.current || activePointerIdRef.current !== event.pointerId) return;
+    simulationRef.current?.pointerMove(event.clientX, event.clientY);
   };
 
   const handlePointerUp = (event) => {
-    if (activePointerIdRef.current !== event.pointerId) {
-      return;
-    }
-
+    if (activePointerIdRef.current !== event.pointerId) return;
     activePointerIdRef.current = null;
-    releasePress();
+    isInteractingRef.current = false;
+    simulationRef.current?.pointerUp();
   };
 
   const handleKeyDown = (event) => {
-    if ((event.key === " " || event.key === "Enter") && !isInteracting) {
+    if ((event.key === " " || event.key === "Enter") && !event.repeat && !isInteractingRef.current) {
       event.preventDefault();
-      startPress(window.innerWidth / 2, window.innerHeight / 2);
+      void ensureSound();
+      isInteractingRef.current = true;
+      simulationRef.current?.beginStandardPress();
+    } else if (event.key === "Escape") {
+      simulationRef.current?.reset();
     }
   };
 
   const handleKeyUp = (event) => {
     if (event.key === " " || event.key === "Enter") {
       event.preventDefault();
-      releasePress();
+      isInteractingRef.current = false;
+      simulationRef.current?.pointerUp();
     }
   };
+
+  const reset = useCallback(() => {
+    isInteractingRef.current = false;
+    activePointerIdRef.current = null;
+    simulationRef.current?.reset();
+  }, []);
+
+  const rotate = useCallback(() => {
+    simulationRef.current?.rotate();
+  }, []);
 
   const toggleFullscreen = async () => {
     if (document.fullscreenElement) {
       await document.exitFullscreen();
       return;
     }
-
     await document.documentElement.requestFullscreen?.();
   };
 
   useEffect(() => {
     const canvas = canvasRef.current;
     const stage = stageRef.current;
+    if (!canvas || !stage) return undefined;
 
-    if (!canvas || !stage) {
-      return undefined;
-    }
-
-    const simulation = new CrispyThreeSimulation(canvas, selectedShape);
+    const simulation = new CrispyThreeSimulation(canvas, selectedItem, effect, setStatus);
     simulation.setTheme(isDark);
     simulationRef.current = simulation;
 
@@ -300,42 +186,50 @@ function App() {
     let animationFrame;
     let previousTime = performance.now();
     const render = (time) => {
-      const delta = Math.min(0.032, (time - previousTime) / 1000);
+      const delta = (time - previousTime) / 1000;
       previousTime = time;
       simulation.update(delta);
       animationFrame = requestAnimationFrame(render);
     };
-
     animationFrame = requestAnimationFrame(render);
+
+    const onVisibility = () => {
+      if (document.hidden) {
+        soundRef.current?.quiet();
+        simulation.pointerUp();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
       cancelAnimationFrame(animationFrame);
       resizeObserver.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
+      soundRef.current?.quiet();
       simulation.dispose();
       if (simulationRef.current === simulation) {
         simulationRef.current = null;
       }
     };
-  }, [selectedShape]);
+  }, []);
+
+  useEffect(() => {
+    simulationRef.current?.setItemAndEffect(selectedItem, effect);
+  }, [selectedItem, effect]);
 
   useEffect(() => {
     simulationRef.current?.setTheme(isDark);
   }, [isDark]);
 
-  useEffect(() => () => window.clearTimeout(releaseTimerRef.current), []);
-
   return (
     <main className={`app-shell ${isDark ? "is-dark" : ""}`}>
-      <section
-        ref={stageRef}
-        className={`stage-shell status-${status}`}
-      >
+      <section ref={stageRef} className={`stage-shell status-${status}`}>
         <canvas
           ref={canvasRef}
           className="stage-surface simulation-canvas"
-          role="button"
+          role="application"
           tabIndex="0"
-          aria-label={`${text.stageLabel} · ${text.stageHint}`}
+          aria-label={`${selectedItem.name} (${effect}) — hold or drag to squish`}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -345,37 +239,71 @@ function App() {
         />
       </section>
 
-      <nav className="options-bar" aria-label={text.collection}>
-        <div className="shape-picker" role="list">
-          {shapes.map((shape) => (
+      <nav className="options-bar" aria-label="Shapes and finishes">
+        <div className="shape-picker" role="group" aria-label="Pick a shape">
+          {SQUISHY_COLLECTION.map((item) => (
             <button
-              className={`shape-option ${shape.id === shapeId ? "is-selected" : ""}`}
+              className={`shape-option ${item.id === itemId ? "is-selected" : ""}`}
               type="button"
-              key={shape.id}
-              onClick={() => {
-                setShapeId(shape.id);
-                reset();
-              }}
-              aria-label={shape.name[language]}
-              aria-pressed={shape.id === shapeId}
+              key={item.id}
+              onClick={() => setItemId(item.id)}
+              title={item.note}
+              aria-pressed={item.id === itemId}
             >
-              <span className={`mini-squishy mini-${shape.id}`} style={{ "--shape-color": shape.color, "--shape-dark": shape.colorDark }}>
-                <i>{shape.emoji}</i>
-              </span>
+              <ShapeThumbnail id={item.id} />
+              <span className="shape-name">{item.name}</span>
             </button>
           ))}
         </div>
+
+        <div className="finish-picker" role="group" aria-label="Surface finish">
+          {SURFACE_EFFECTS.map((mode) => (
+            <button
+              key={mode.id}
+              type="button"
+              className={`finish-option ${effect === mode.id ? "is-selected" : ""}`}
+              onClick={() => setEffect(mode.id)}
+              aria-pressed={effect === mode.id}
+            >
+              {mode.label}
+            </button>
+          ))}
+        </div>
+
         <div className="option-actions">
-          <button className="icon-button" type="button" onClick={() => setIsDark((value) => !value)} aria-label={text.theme} aria-pressed={isDark}>
-            <Icon name={isDark ? "sun" : "moon"} />
-          </button>
-          <button className="icon-button" type="button" onClick={() => setSoundEnabled((value) => !value)} aria-label={text.sound} aria-pressed={soundEnabled}>
-            <Icon name={soundEnabled ? "volume" : "mute"} />
-          </button>
-          <button className="icon-button" type="button" onClick={reset} aria-label={text.reset}>
+          <button className="icon-button" type="button" onClick={rotate} aria-label="Rotate view" title="Rotate">
             <Icon name="rotate" />
           </button>
-          <button className="icon-button" type="button" onClick={toggleFullscreen} aria-label={text.fullscreen}>
+          <button
+            className="icon-button"
+            type="button"
+            onClick={() => setIsDark((value) => !value)}
+            aria-label="Toggle theme"
+            aria-pressed={isDark}
+            title="Theme"
+          >
+            <Icon name={isDark ? "sun" : "moon"} />
+          </button>
+          <button
+            className="icon-button"
+            type="button"
+            onClick={() => setSoundEnabled((value) => !value)}
+            aria-label="Toggle sound"
+            aria-pressed={soundEnabled}
+            title="Sound"
+          >
+            <Icon name={soundEnabled ? "volume" : "mute"} />
+          </button>
+          <button className="icon-button" type="button" onClick={reset} aria-label="Reset shape" title="Reset">
+            <Icon name="reset" />
+          </button>
+          <button
+            className="icon-button"
+            type="button"
+            onClick={toggleFullscreen}
+            aria-label="Fullscreen"
+            title="Fullscreen"
+          >
             <Icon name="fullscreen" />
           </button>
         </div>

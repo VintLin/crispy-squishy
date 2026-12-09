@@ -1,284 +1,530 @@
 import * as THREE from "three";
-import { createSurface, embedSurface, generateCage, surfaceDepth } from "./squishyLabCage";
-import { FIXED_DT, SquishyBody } from "./squishyLabSolver";
-
-const MAX_CATCH_UP_STEPS = 8;
-const FLOOR_Y = 0;
-const scratch = {
-  barycentric: new THREE.Vector3(),
-  normal: new THREE.Vector3(),
-  vertexA: new THREE.Vector3(),
-  vertexB: new THREE.Vector3(),
-  vertexC: new THREE.Vector3(),
-};
-
-function clamp(value, min, max) {
-  return Math.min(max, Math.max(min, value));
-}
-
-function physicsShape(id) {
-  if (id === "strawberry") return "strawberry";
-  if (id === "bear") return "bear";
-  if (id === "cream-bun") return "cream";
-  return "rice";
-}
-
-function pressureAt(elapsed) {
-  const t = clamp(elapsed / 0.85, 0, 1);
-  return (1 - (1 - t) ** 2) * 0.88;
-}
-
-function sustainAt(elapsed) {
-  const t = clamp((elapsed - 1) / 5, 0, 1);
-  return t * t * (3 - 2 * t);
-}
-
-function createDoughMaterial(color) {
-  return new THREE.MeshPhysicalMaterial({
-    color,
-    roughness: 0.76,
-    metalness: 0,
-    clearcoat: 0.12,
-    clearcoatRoughness: 0.7,
-  });
-}
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { DEFAULT_SPEC, compileSpec } from "./squishyCollection";
+import { createSurface, embedSurface, surfacePoint } from "./squishyLabCage";
+import { Decorations, loadDetails } from "./squishyLabDecorations";
+import {
+  FIXED_DT,
+  FixedClock,
+  STANDARD_GESTURE,
+  SoftBody,
+  pressureAt,
+  standardContact,
+  sustainedPressureAt,
+} from "./squishyLabSolver";
 
 export class CrispyThreeSimulation {
-  constructor(canvas, shape) {
+  constructor(canvas, item, effect = "clear", onState = () => {}) {
     this.canvas = canvas;
-    this.shape = shape;
-    this.shapeId = physicsShape(shape.id);
-    this.cage = generateCage(this.shapeId);
-    this.surface = createSurface(this.cage, 30);
-    this.body = new SquishyBody(this.shapeId);
-    this.pointer = {
-      active: false,
-      position: new THREE.Vector3(),
-      normal: new THREE.Vector3(0, 1, 0),
-      pressure: 0,
-      moved: 0,
-    };
-    this.lastContact = null;
-    this.accumulator = 0;
-    this.holdTime = 0;
-    this.indentation = 0;
-    this.contactCount = 0;
+    this.onState = onState;
+    this.soundFeedback = undefined;
+    this.disposed = false;
+    this.needsRender = true;
+    this.environment = undefined;
+    this.detailLibrary = undefined;
+    this.decorations = undefined;
+    this.clock = new FixedClock();
     this.raycaster = new THREE.Raycaster();
-    this.ndc = new THREE.Vector2();
-    this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(32, 1, 0.1, 40);
-    this.camera.position.set(0, 5.6, 3.9);
-    this.camera.lookAt(0, 0.72, 0);
+    this.angle = 0.38;
+    this.isDark = false;
 
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+    this.spec = { ...DEFAULT_SPEC, color: item.color };
+    this.appearance = {
+      shape: item.shape,
+      face: item.face,
+      effect,
+    };
+
+    this.held = false;
+    this.keyboard = false;
+    this.pressStart = 0;
+    this.startY = 0;
+    this.currentY = 0;
+    this.pointerPoint = null;
+    this.pointerNormal = [0, 1, 0];
+    this.targetNormal = [0, 1, 0];
+    this.haloEmbedding = null;
+    this.pointer = { active: false, pressure: 0 };
+
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 40);
+
+    this.body = new SoftBody(this.spec, this.appearance.shape);
+    this.surface = createSurface(this.body.cage, 30);
+    this.geometry = this.makeGeometry();
+    this.visibleProbe = surfacePoint(this.surface, STANDARD_GESTURE.logicalPoint);
+
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: true,
+      powerPreference: "high-performance",
+    });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.05;
     this.renderer.setClearColor(0x000000, 0);
 
-    this.world = new THREE.Group();
-    this.scene.add(this.world);
-    this.addLights();
-    this.createMeshes();
-    this.reset();
+    this.mesh = new THREE.Mesh(
+      this.geometry,
+      new THREE.MeshPhysicalMaterial({
+        color: this.spec.color,
+        roughness: compileSpec(this.spec).roughness,
+        metalness: 0,
+      })
+    );
+    this.mesh.castShadow = true;
+    this.mesh.receiveShadow = true;
+    this.scene.add(this.mesh);
+
+    this.addLightsAndFloor();
+    this.updateMaterial();
+    this.updateCamera();
+    this.refreshSurface();
+
+    void loadDetails()
+      .then((assets) => {
+        if (this.disposed) return;
+        this.detailLibrary = assets;
+        this.rebuildDecorations();
+      })
+      .catch(() => {});
   }
 
-  addLights() {
-    this.scene.add(new THREE.HemisphereLight(0xfff8ed, 0x64708d, 1.1));
-    const key = new THREE.DirectionalLight(0xfff4df, 3.4);
-    key.position.set(-3.6, 6.5, 2.8);
+  addLightsAndFloor() {
+    this.scene.add(new THREE.HemisphereLight("#fff9f1", "#8594b3", 1.05));
+
+    const key = new THREE.DirectionalLight("#fff5e8", 3.0);
+    key.position.set(-3.8, 4.8, 1.8);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.camera.left = -4;
+    key.shadow.camera.right = 4;
+    key.shadow.camera.top = 4;
+    key.shadow.camera.bottom = -4;
+    key.shadow.bias = -0.0002;
+    key.shadow.normalBias = 0.02;
+    key.shadow.radius = 3;
     this.scene.add(key);
-    const fill = new THREE.DirectionalLight(0xdce8ff, 0.8);
-    fill.position.set(3, 3.2, 4);
+
+    const fill = new THREE.DirectionalLight("#e5eeff", 0.65);
+    fill.position.set(3, 2.5, 4);
     this.scene.add(fill);
+
+    const rim = new THREE.DirectionalLight("#ece8ff", 0.9);
+    rim.position.set(1, 4, -4);
+    this.scene.add(rim);
+
+    this.shadowFloor = new THREE.Mesh(
+      new THREE.PlaneGeometry(200, 200),
+      new THREE.ShadowMaterial({ color: "#324c83", opacity: 0.1 })
+    );
+    this.shadowFloor.rotation.x = -Math.PI / 2;
+    this.shadowFloor.receiveShadow = true;
+    this.scene.add(this.shadowFloor);
+
+    const shadowCanvas = document.createElement("canvas");
+    shadowCanvas.width = 128;
+    shadowCanvas.height = 128;
+    const sctx = shadowCanvas.getContext("2d");
+    const gradient = sctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gradient.addColorStop(0, "rgba(49,68,113,.22)");
+    gradient.addColorStop(0.5, "rgba(49,68,113,.12)");
+    gradient.addColorStop(1, "rgba(49,68,113,0)");
+    sctx.fillStyle = gradient;
+    sctx.fillRect(0, 0, 128, 128);
+    const shadowTex = new THREE.CanvasTexture(shadowCanvas);
+    this.contactShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.5, 3.5),
+      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })
+    );
+    this.contactShadow.rotation.x = -Math.PI / 2;
+    this.contactShadow.position.y = 0.012;
+    this.scene.add(this.contactShadow);
+
+    // Warm confetti tray for Clear mode (from squishy-lab)
+    const tile = document.createElement("canvas");
+    tile.width = 1024;
+    tile.height = 1024;
+    const tc = tile.getContext("2d");
+    tc.fillStyle = "#fff3df";
+    tc.fillRect(0, 0, 1024, 1024);
+    const confetti = ["#e4d8f8", "#cde6d8", "#f7cdd1", "#f6dda1"];
+    for (let i = 0; i < 70; i += 1) {
+      const x = (i * 283 + 91) % 1024;
+      const y = (i * 419 + 173) % 1024;
+      tc.fillStyle = confetti[i % 4];
+      tc.beginPath();
+      tc.ellipse(x, y, 9 + (i % 11), 6 + (i % 7), i * 0.7, 0, Math.PI * 2);
+      tc.fill();
+    }
+    tc.strokeStyle = "#d9c7ec";
+    tc.lineWidth = 9;
+    tc.beginPath();
+    tc.arc(512, 512, 486, 0, Math.PI * 2);
+    tc.stroke();
+    const trayTexture = new THREE.CanvasTexture(tile);
+    trayTexture.colorSpace = THREE.SRGBColorSpace;
+
+    this.clearFloor = new THREE.Mesh(
+      new THREE.CircleGeometry(3.1, 64),
+      new THREE.MeshStandardMaterial({ map: trayTexture, roughness: 1 })
+    );
+    this.clearFloor.rotation.x = -Math.PI / 2;
+    this.clearFloor.position.y = 0.018;
+    this.clearFloor.visible = false;
+    this.clearFloor.receiveShadow = true;
+    this.scene.add(this.clearFloor);
+
+    this.halo = new THREE.Mesh(
+      new THREE.RingGeometry(0.18, 0.19, 48, 1, Math.PI * 0.15, Math.PI * 1.7),
+      new THREE.MeshBasicMaterial({
+        color: "#ffffff",
+        transparent: true,
+        opacity: 0.55,
+        side: THREE.DoubleSide,
+        depthTest: false,
+      })
+    );
+    this.halo.visible = false;
+    this.halo.renderOrder = 3;
+    this.scene.add(this.halo);
   }
 
-  createMeshes() {
+  makeGeometry() {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.BufferAttribute(this.surface.rest.slice(), 3));
     geometry.setIndex(new THREE.BufferAttribute(this.surface.indices, 1));
     geometry.computeVertexNormals();
     this.referenceNormals = geometry.getAttribute("normal").array.slice();
-    this.doughMaterial = createDoughMaterial(this.shape.color);
-    this.doughMesh = new THREE.Mesh(geometry, this.doughMaterial);
-    this.doughMesh.castShadow = true;
-    this.doughMesh.receiveShadow = true;
-    this.world.add(this.doughMesh);
+    geometry.computeBoundingSphere();
+    return geometry;
+  }
 
-    this.tableMaterial = new THREE.MeshStandardMaterial({ color: 0xf5f1eb, roughness: 1, metalness: 0 });
-    this.table = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), this.tableMaterial);
-    this.table.rotation.x = -Math.PI / 2;
-    this.table.position.y = FLOOR_Y;
-    this.table.receiveShadow = true;
-    this.world.add(this.table);
-
-    this.shadow = new THREE.Mesh(
-      new THREE.CircleGeometry(1, 64),
-      new THREE.MeshBasicMaterial({ color: 0x3c3037, transparent: true, opacity: 0.18, depthWrite: false })
+  updateCamera() {
+    const targetY = this.body.cage.radii[1] * 0.95;
+    const distance = 1;
+    this.camera.position.set(
+      Math.sin(this.angle) * 5.3 * distance,
+      targetY + (4.3 - targetY) * distance,
+      Math.cos(this.angle) * 5.3 * distance
     );
-    this.shadow.rotation.x = -Math.PI / 2;
-    this.shadow.position.set(0, FLOOR_Y + 0.008, 0);
-    this.shadow.scale.set(1.55, 0.7, 1);
-    this.world.add(this.shadow);
-  }
-
-  setTheme(isDark) {
-    this.tableMaterial.color.set(isDark ? 0x000000 : 0xf5f1eb);
-    this.shadow.material.opacity = isDark ? 0.45 : 0.18;
-  }
-
-  setShape(shape) {
-    this.shape = shape;
-    this.doughMaterial.color.set(shape.color);
-  }
-
-  reset() {
-    this.body.reset();
-    this.pointer.active = false;
-    this.pointer.pressure = 0;
-    this.pointer.moved = 0;
-    this.lastContact = null;
-    this.accumulator = 0;
-    this.holdTime = 0;
-    this.indentation = 0;
-    this.contactCount = 0;
-    this.refreshSurface();
+    this.camera.lookAt(0, targetY, 0);
+    this.camera.updateMatrixWorld();
+    this.needsRender = true;
   }
 
   resize(width, height) {
-    this.camera.aspect = width / Math.max(height, 1);
-    this.camera.updateProjectionMatrix();
+    if (!width || !height) return;
     this.renderer.setSize(width, height, false);
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+    this.updateCamera();
   }
 
-  projectPointer(clientX, clientY) {
-    const bounds = this.canvas.getBoundingClientRect();
-    this.ndc.x = ((clientX - bounds.left) / Math.max(bounds.width, 1)) * 2 - 1;
-    this.ndc.y = -((clientY - bounds.top) / Math.max(bounds.height, 1)) * 2 + 1;
-    this.raycaster.setFromCamera(this.ndc, this.camera);
-    const hit = this.raycaster.intersectObject(this.doughMesh, false)[0];
+  setTheme(isDark) {
+    this.isDark = isDark;
+    this.shadowFloor.material.opacity = isDark ? 0.28 : 0.1;
+    this.contactShadow.material.opacity = isDark ? 0.45 : 1;
+    this.needsRender = true;
+  }
+
+  setItemAndEffect(item, effect) {
+    const shapeChanged = this.appearance.shape !== item.shape;
+    const decorChanged =
+      shapeChanged || this.appearance.face !== item.face || this.appearance.effect !== effect;
+
+    this.spec = { ...this.spec, color: item.color };
+    this.appearance = {
+      shape: item.shape,
+      face: item.face,
+      effect,
+    };
+
+    if (shapeChanged) {
+      this.rebuildBody();
+    } else {
+      this.body.setMaterial(this.spec);
+      if (decorChanged) {
+        this.rebuildDecorations();
+      }
+    }
+    this.updateMaterial();
+    this.refreshSurface();
+  }
+
+  rebuildBody() {
+    const next = new SoftBody(this.spec, this.appearance.shape);
+    const surface = createSurface(next.cage, 30);
+    const oldGeometry = this.geometry;
+
+    this.pointerUp();
+    this.body = next;
+    this.surface = surface;
+    this.geometry = this.makeGeometry();
+    this.mesh.geometry = this.geometry;
+    oldGeometry.dispose();
+    this.clock.pause();
+    this.visibleProbe = surfacePoint(this.surface, STANDARD_GESTURE.logicalPoint);
+    this.updateCamera();
+    this.rebuildDecorations();
+  }
+
+  rebuildDecorations() {
+    this.needsRender = true;
+    if (this.decorations) {
+      this.scene.remove(this.decorations.group);
+      this.decorations.dispose();
+      this.decorations = undefined;
+    }
+    if (!this.detailLibrary) return;
+    this.decorations = new Decorations(this.surface, this.appearance, this.detailLibrary);
+    this.scene.add(this.decorations.group);
+    this.decorations.update(
+      this.geometry.getAttribute("position").array,
+      this.geometry.getAttribute("normal").array
+    );
+  }
+
+  updateMaterial() {
+    const m = this.mesh.material;
+    const clear = this.appearance.effect === "clear";
+    const glitter = this.appearance.effect === "glitter";
+
+    m.color.set(this.spec.color);
+    m.roughness = clear ? 0.09 : glitter ? 0.4 : compileSpec(this.spec).roughness;
+    m.transmission = clear ? 0.91 : 0;
+    m.ior = 1.38;
+    m.thickness = 0.9;
+    m.attenuationColor.set(this.spec.color);
+    m.attenuationDistance = clear ? 2.8 : Infinity;
+    m.clearcoat = clear ? 1 : glitter ? 0.35 : 0;
+    m.clearcoatRoughness = 0.12;
+    m.envMapIntensity = clear ? 1.1 : 0.25;
+
+    if (clear && !this.environment) {
+      const generator = new THREE.PMREMGenerator(this.renderer);
+      const room = new RoomEnvironment();
+      this.environment = generator.fromScene(room, 0.04);
+      room.dispose();
+      generator.dispose();
+    }
+    m.envMap = clear ? this.environment.texture : null;
+    m.needsUpdate = true;
+    this.clearFloor.visible = clear;
+    this.needsRender = true;
+  }
+
+  rotate() {
+    this.pointerUp();
+    this.angle += Math.PI / 2;
+    this.updateCamera();
+  }
+
+  reset() {
+    this.pointerUp();
+    this.body.reset();
+    this.clock.pause();
+    this.refreshSurface();
+    this.onState("idle");
+  }
+
+  hit(clientX, clientY) {
+    const rect = this.canvas.getBoundingClientRect();
+    this.raycaster.setFromCamera(
+      new THREE.Vector2(
+        ((clientX - rect.left) / Math.max(rect.width, 1)) * 2 - 1,
+        1 - ((clientY - rect.top) / Math.max(rect.height, 1)) * 2
+      ),
+      this.camera
+    );
+    const hit = this.raycaster.intersectObject(this.mesh, false)[0];
     if (!hit?.face) return null;
 
+    const attr = this.geometry.getAttribute("position");
     const { a, b, c } = hit.face;
-    const position = this.doughMesh.geometry.getAttribute("position");
-    scratch.vertexA.fromBufferAttribute(position, a);
-    scratch.vertexB.fromBufferAttribute(position, b);
-    scratch.vertexC.fromBufferAttribute(position, c);
-    THREE.Triangle.getBarycoord(hit.point, scratch.vertexA, scratch.vertexB, scratch.vertexC, scratch.barycentric);
+    const va = new THREE.Vector3().fromBufferAttribute(attr, a);
+    const vb = new THREE.Vector3().fromBufferAttribute(attr, b);
+    const vc = new THREE.Vector3().fromBufferAttribute(attr, c);
+    const bary = THREE.Triangle.getBarycoord(hit.point, va, vb, vc, new THREE.Vector3());
+    if (!bary) return null;
 
-    const point = [0, 0, 0];
+    const ref = [0, 0, 0];
     for (let axis = 0; axis < 3; axis += 1) {
-      point[axis] = this.surface.rest[a * 3 + axis] * scratch.barycentric.x
-        + this.surface.rest[b * 3 + axis] * scratch.barycentric.y
-        + this.surface.rest[c * 3 + axis] * scratch.barycentric.z;
+      ref[axis] =
+        this.surface.rest[a * 3 + axis] * bary.x +
+        this.surface.rest[b * 3 + axis] * bary.y +
+        this.surface.rest[c * 3 + axis] * bary.z;
     }
 
-    const normal = new THREE.Vector3(
-      this.referenceNormals[a * 3] * scratch.barycentric.x + this.referenceNormals[b * 3] * scratch.barycentric.y + this.referenceNormals[c * 3] * scratch.barycentric.z,
-      this.referenceNormals[a * 3 + 1] * scratch.barycentric.x + this.referenceNormals[b * 3 + 1] * scratch.barycentric.y + this.referenceNormals[c * 3 + 1] * scratch.barycentric.z,
-      this.referenceNormals[a * 3 + 2] * scratch.barycentric.x + this.referenceNormals[b * 3 + 2] * scratch.barycentric.y + this.referenceNormals[c * 3 + 2] * scratch.barycentric.z
-    ).normalize();
+    const normals = new THREE.BufferAttribute(this.referenceNormals, 3);
+    const normal = new THREE.Vector3()
+      .fromBufferAttribute(normals, a)
+      .multiplyScalar(bary.x)
+      .addScaledVector(new THREE.Vector3().fromBufferAttribute(normals, b), bary.y)
+      .addScaledVector(new THREE.Vector3().fromBufferAttribute(normals, c), bary.z)
+      .normalize();
 
     return {
-      point,
+      ref,
       normal: normal.toArray(),
       world: hit.point.clone(),
-      surfacePoint: { nodes: [a, b, c], weights: [scratch.barycentric.x, scratch.barycentric.y, scratch.barycentric.z] },
+      embedding: { nodes: [a, b, c], weights: [bary.x, bary.y, bary.z] },
     };
   }
 
+  moveHalo(world, normal) {
+    this.halo.visible = true;
+    this.halo.position.copy(world).addScaledVector(new THREE.Vector3(...normal), 0.022);
+    this.halo.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...normal));
+  }
+
   pointerDown(clientX, clientY) {
-    const hit = this.projectPointer(clientX, clientY);
+    const hit = this.hit(clientX, clientY);
     if (!hit) return false;
+    this.held = true;
+    this.keyboard = false;
     this.pointer.active = true;
-    this.pointer.position.copy(hit.world);
-    this.pointer.normal.fromArray(hit.normal);
-    this.pointer.pressure = 0;
-    this.pointer.moved = 0;
-    this.holdTime = 0;
-    this.lastContact = hit;
+    this.pressStart = this.body.time;
+    this.startY = clientY;
+    this.currentY = clientY;
+    this.pointerPoint = hit.ref;
+    this.pointerNormal = hit.normal;
+    this.targetNormal = hit.normal;
+    this.haloEmbedding = hit.embedding;
+    this.moveHalo(hit.world, hit.normal);
+    this.onState("pressing");
     return true;
   }
 
   pointerMove(clientX, clientY) {
-    if (!this.pointer.active) return;
-    const hit = this.projectPointer(clientX, clientY);
-    if (!hit) return;
-    this.pointer.moved += hit.world.distanceTo(this.pointer.position);
-    this.pointer.position.copy(hit.world);
-    this.pointer.normal.lerp(new THREE.Vector3().fromArray(hit.normal), 0.25).normalize();
-    this.lastContact = hit;
+    if (!this.held || this.keyboard) return;
+    this.currentY = clientY;
+    const hit = this.hit(clientX, clientY);
+    if (hit) {
+      this.pointerPoint = hit.ref;
+      this.targetNormal = hit.normal;
+      this.haloEmbedding = hit.embedding;
+      this.moveHalo(hit.world, this.pointerNormal);
+    }
+  }
+
+  beginStandardPress() {
+    this.held = true;
+    this.keyboard = true;
+    this.pointer.active = true;
+    this.pressStart = this.body.time;
+    this.haloEmbedding = this.visibleProbe;
+    this.onState("pressing");
   }
 
   pointerUp() {
-    if (!this.pointer.active) return;
+    this.held = false;
+    this.keyboard = false;
     this.pointer.active = false;
+    this.pointer.pressure = 0;
+    this.pointerPoint = null;
     this.body.setContact(null);
-  }
-
-  update(deltaSeconds) {
-    const delta = clamp(Number.isFinite(deltaSeconds) ? deltaSeconds : FIXED_DT, 0, 0.1);
-    this.accumulator += delta;
-    let steps = 0;
-    while (this.accumulator >= FIXED_DT && steps < MAX_CATCH_UP_STEPS) {
-      this.step();
-      this.accumulator -= FIXED_DT;
-      steps += 1;
-    }
-    if (steps === MAX_CATCH_UP_STEPS) this.accumulator = 0;
-    this.refreshSurface();
-    this.renderer.render(this.scene, this.camera);
-  }
-
-  step() {
-    if (this.pointer.active) {
-      this.holdTime += FIXED_DT;
-      this.pointer.pressure = pressureAt(this.holdTime);
-      this.body.setContact({
-        point: this.lastContact.point,
-        normal: this.pointer.normal.toArray(),
-        intensity: this.pointer.pressure,
-        sustain: sustainAt(this.holdTime),
-      });
-    } else {
-      this.pointer.pressure = 0;
-      this.body.setContact(null);
-    }
-    this.body.step();
+    this.halo.visible = false;
+    this.haloEmbedding = null;
+    this.needsRender = true;
+    this.onState("released");
   }
 
   refreshSurface() {
-    const position = this.doughMesh.geometry.getAttribute("position");
-    embedSurface(this.cage, this.body.positions, this.surface, position.array);
-    position.needsUpdate = true;
-    this.doughMesh.geometry.computeVertexNormals();
-    this.updateDataset();
+    this.needsRender = true;
+    embedSurface(
+      this.body.cage,
+      this.body.positions,
+      this.surface,
+      this.geometry.getAttribute("position").array
+    );
+    this.geometry.getAttribute("position").needsUpdate = true;
+    this.geometry.computeVertexNormals();
+    this.geometry.computeBoundingSphere();
+    this.decorations?.update(
+      this.geometry.getAttribute("position").array,
+      this.geometry.getAttribute("normal").array
+    );
   }
 
-  updateDataset() {
-    if (this.lastContact) {
-      const position = this.doughMesh.geometry.getAttribute("position").array;
-      this.indentation = clamp(surfaceDepth(this.surface, position, this.lastContact.surfacePoint, this.pointer.normal.toArray()), 0, 0.7);
+  update(elapsedSeconds) {
+    const moving = this.held || this.body.maxDisplacement() > 1e-5;
+    if (!moving) {
+      this.clock.pause();
     } else {
-      this.indentation *= 0.999;
+      this.clock.advance(elapsedSeconds, () => {
+        if (this.held) {
+          const age = this.body.time - this.pressStart;
+          if (this.keyboard) {
+            this.body.setContact(standardContact(this.body.cage, age));
+          } else if (this.pointerPoint) {
+            const blend = 1 - Math.exp(-FIXED_DT / 0.12);
+            const n = this.pointerNormal.map((v, i) => v + (this.targetNormal[i] - v) * blend);
+            const length = Math.hypot(...n) || 1;
+            this.pointerNormal = n.map((v) => v / length);
+            this.body.setContact({
+              point: this.pointerPoint,
+              normal: this.pointerNormal,
+              intensity: pressureAt(age, (this.currentY - this.startY) / 220),
+              sustain: sustainedPressureAt(age),
+            });
+          }
+        }
+        this.body.step();
+      });
+      this.refreshSurface();
     }
-    this.contactCount = this.body.influence.filter((value) => value > 0.012).length;
-    this.canvas.dataset.engine = "squishy-lab XPBD volume cage";
-    this.canvas.dataset.phase = this.pointer.active ? "pressing" : this.indentation > 0.02 ? "deformed" : "idle";
-    this.canvas.dataset.holdTime = this.holdTime.toFixed(3);
-    this.canvas.dataset.pressure = this.pointer.pressure.toFixed(3);
-    this.canvas.dataset.indentation = this.indentation.toFixed(3);
-    this.canvas.dataset.contactCount = String(this.contactCount);
+
+    const intensity = this.body.contact?.intensity ?? 0;
+    this.pointer.pressure = intensity;
+    this.soundFeedback?.(this.appearance.shape, intensity);
+
+    if (this.haloEmbedding) {
+      const world = new THREE.Vector3();
+      const normal = new THREE.Vector3();
+      const posAttr = this.geometry.getAttribute("position");
+      const normAttr = this.geometry.getAttribute("normal");
+      for (let i = 0; i < 3; i += 1) {
+        world.addScaledVector(
+          new THREE.Vector3().fromBufferAttribute(posAttr, this.haloEmbedding.nodes[i]),
+          this.haloEmbedding.weights[i]
+        );
+        normal.addScaledVector(
+          new THREE.Vector3().fromBufferAttribute(normAttr, this.haloEmbedding.nodes[i]),
+          this.haloEmbedding.weights[i]
+        );
+      }
+      this.moveHalo(world, normal.normalize().toArray());
+    }
+
+    this.renderer.render(this.scene, this.camera);
+    this.needsRender = false;
+
+    if (!this.held && this.body.maxDisplacement() < 0.009) {
+      this.onState("idle");
+    }
   }
 
   dispose() {
-    this.doughMesh.geometry.dispose();
-    this.doughMaterial.dispose();
-    this.table.geometry.dispose();
-    this.tableMaterial.dispose();
-    this.shadow.geometry.dispose();
-    this.shadow.material.dispose();
+    this.disposed = true;
+    this.decorations?.dispose();
+    this.environment?.dispose();
+    this.shadowFloor.geometry.dispose();
+    this.shadowFloor.material.dispose();
+    this.contactShadow.geometry.dispose();
+    this.contactShadow.material.map?.dispose();
+    this.contactShadow.material.dispose();
+    this.clearFloor.geometry.dispose();
+    this.clearFloor.material.map?.dispose();
+    this.clearFloor.material.dispose();
+    this.halo.geometry.dispose();
+    this.halo.material.dispose();
+    this.geometry.dispose();
+    this.mesh.material.dispose();
     this.renderer.dispose();
   }
 }

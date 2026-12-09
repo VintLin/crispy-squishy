@@ -1,358 +1,347 @@
-import { generateCage, signedVolume } from "./squishyLabCage.js";
+import { compileSpec } from "./squishyCollection";
+import { generateCage, shapePoint, signedVolume } from "./squishyLabCage";
 
 export const FIXED_DT = 1 / 120;
 
-export const MATERIAL = {
-  edgeCompliance: 0.000018,
-  volumeCompliance: 0.000004,
-  tetherCompliance: 0.00018,
-  contactCompliance: 0.000018,
-  compressibility: 0.18,
-  dampingRate: 7.5,
-  creepTau: 0.08,
-  idleCreepTau: 9,
-  memoryFraction: 0.92,
-  plasticLimitFactor: 0.5,
-  spreadGain: 0.42,
-  spreadRate: 1.6,
-  spreadLimitFactor: 0.3,
-  floorY: 0.035,
-  barrierFraction: 0.3,
-  contactDepth: 0.58,
-  sustainDepth: 0.55,
+export const STANDARD_GESTURE = {
+  id: "material-press-v3",
+  logicalPoint: [0.2, 1, 0.2],
+  normal: [0, 1, 0],
+  rampSeconds: 0.85,
+  holdSeconds: 2,
+  recoverySeconds: 5,
+  maximumIntensity: 0.88,
+  sustainStartSeconds: 1,
+  sustainRampSeconds: 5,
 };
 
-export class SquishyBody {
-  constructor(shape) {
-    this.cage = generateCage(shape);
+export function sustainedPressureAt(elapsedSeconds) {
+  const t = Math.max(
+    0,
+    Math.min(1, (elapsedSeconds - STANDARD_GESTURE.sustainStartSeconds) / STANDARD_GESTURE.sustainRampSeconds)
+  );
+  return t * t * (3 - 2 * t);
+}
+
+export function pressureAt(elapsedSeconds, drag = 0) {
+  const t = Math.max(0, Math.min(1, elapsedSeconds / STANDARD_GESTURE.rampSeconds));
+  return Math.max(0, Math.min(1, (1 - (1 - t) ** 2) * STANDARD_GESTURE.maximumIntensity + drag));
+}
+
+export function standardContact(cage, elapsedSeconds, holdSeconds = Infinity) {
+  if (elapsedSeconds < 0 || elapsedSeconds + 1e-10 >= holdSeconds) return null;
+  const q = STANDARD_GESTURE.logicalPoint;
+  return {
+    point: shapePoint(q[0], q[1], q[2], cage.radii, cage.shape),
+    normal: STANDARD_GESTURE.normal,
+    intensity: pressureAt(elapsedSeconds),
+    sustain: sustainedPressureAt(elapsedSeconds),
+  };
+}
+
+export class SoftBody {
+  constructor(spec, shape = "mochi") {
+    this.spec = spec;
+    this.config = compileSpec(spec);
+    this.cage = generateCage(spec, 5, shape);
     this.positions = this.cage.rest.slice();
     this.previous = this.positions.slice();
     this.velocity = new Float64Array(this.positions.length);
-    this.memory = new Float64Array(this.positions.length);
+    this.memory = this.velocity.slice();
     this.previousMemory = this.memory.slice();
     this.targets = this.positions.slice();
     this.edgeTargets = this.cage.lengths.slice();
     this.volumeTargets = this.cage.volumes.slice();
-    this.edgeLambda = new Float64Array(this.edgeTargets.length);
-    this.volumeLambda = new Float64Array(this.volumeTargets.length);
+    this.edgeLambda = this.edgeTargets.slice();
+    this.volumeLambda = this.volumeTargets.slice();
     this.gradient = new Float64Array(12);
     this.influence = new Float64Array(this.cage.inverseMass.length);
-    this.spreadAmount = new Float64Array(this.cage.inverseMass.length);
-    this.spreadDirection = new Float64Array(this.cage.inverseMass.length * 2);
     this.contact = null;
     this.time = 0;
     this.safetyBackoffs = 0;
-    this.plasticWork = 0;
+  }
+
+  setMaterial(spec) {
+    this.spec = spec;
+    this.config = compileSpec(spec);
   }
 
   reset() {
     this.positions.set(this.cage.rest);
-    this.previous.set(this.positions);
     this.velocity.fill(0);
     this.memory.fill(0);
-    this.spreadAmount.fill(0);
-    this.spreadDirection.fill(0);
     this.contact = null;
     this.time = 0;
-    this.safetyBackoffs = 0;
-    this.plasticWork = 0;
   }
 
   setContact(contact) {
+    if (
+      contact &&
+      (![...contact.point, ...contact.normal, contact.intensity, contact.sustain ?? 0].every(Number.isFinite) ||
+        Math.hypot(...contact.normal) < 0.5)
+    ) {
+      this.contact = null;
+      return;
+    }
     if (!contact) {
       this.contact = null;
       return;
     }
-    const length = Math.hypot(...contact.normal);
-    if (!Number.isFinite(length) || length < 0.5) {
-      this.contact = null;
-      return;
-    }
+    const len = Math.hypot(...contact.normal);
     this.contact = {
       point: [...contact.point],
-      normal: contact.normal.map((value) => value / length),
+      normal: contact.normal.map((v) => v / len),
       intensity: Math.max(0, Math.min(1, contact.intensity)),
       sustain: Math.max(0, Math.min(1, contact.sustain ?? 0)),
     };
   }
 
-  step() {
-    const { rest, inverseMass, edges, tets, volumes } = this.cage;
-    const positions = this.positions;
-    const previous = this.previous;
-    const damping = Math.exp(-MATERIAL.dampingRate * FIXED_DT);
-    const creep = 1 - Math.exp(-FIXED_DT / MATERIAL.creepTau);
-    const idleCreep = 1 - Math.exp(-FIXED_DT / MATERIAL.idleCreepTau);
-    const contact = this.contact;
-
-    previous.set(positions);
+  step(h = FIXED_DT) {
+    const { rest, inverseMass: mass, edges, tets, volumes } = this.cage;
+    const p = this.positions;
+    const cfg = this.config;
+    this.previous.set(p);
     this.previousMemory.set(this.memory);
-    this.time += FIXED_DT;
+    this.time += h;
 
-    // Irreversible plasticity: the memory field chases the current deformation
-    // and never decays, so a released squishy keeps its flattened shape. Its
-    // magnitude is capped so endless kneading settles into a pancake instead of
-    // collapsing without bound.
-    const memoryRate = contact ? creep : idleCreep;
-    const plasticLimit = Math.min(...this.cage.radii) * MATERIAL.plasticLimitFactor;
-    let work = 0;
-    for (let index = 0; index < positions.length; index += 3) {
-      for (let axis = 0; axis < 3; axis += 1) {
-        const goal = MATERIAL.memoryFraction * (positions[index + axis] - rest[index + axis]);
-        const delta = (goal - this.memory[index + axis]) * memoryRate;
-        this.memory[index + axis] += delta;
-        work += Math.abs(delta);
+    const damping = Math.exp(-cfg.dampingRate * h);
+    const creep = 1 - Math.exp(-h / cfg.creepTau);
+    const decay = Math.exp(-h / cfg.recoveryTau);
+
+    for (let i = 0; i < p.length; i += 1) {
+      if (this.contact) {
+        this.memory[i] += (cfg.memoryFraction * (p[i] - rest[i]) - this.memory[i]) * creep;
+      } else {
+        this.memory[i] *= decay;
       }
-      const magnitude = Math.hypot(this.memory[index], this.memory[index + 1], this.memory[index + 2]);
-      if (magnitude > plasticLimit) {
-        const scale = plasticLimit / magnitude;
-        this.memory[index] *= scale;
-        this.memory[index + 1] *= scale;
-        this.memory[index + 2] *= scale;
-      }
+      this.targets[i] = rest[i] + this.memory[i];
+      p[i] += this.velocity[i] * damping * h;
     }
 
-    if (contact) {
-      // Pressed dough has to go somewhere: spread it sideways, away from the
-      // contact point, so the body widens while it is flattened. The widening
-      // is stored as a magnitude that can only grow, which keeps it bounded.
-      const limit = Math.min(...this.cage.radii) * MATERIAL.spreadLimitFactor;
-      const gain = MATERIAL.spreadGain * (1 + 0.6 * contact.sustain);
-      const rate = 1 - Math.exp(-MATERIAL.spreadRate * FIXED_DT);
-      for (let index = 0; index < inverseMass.length; index += 1) {
-        if (!inverseMass[index]) continue;
-        const particle = index * 3;
-        const dx = rest[particle] - contact.point[0];
-        const dz = rest[particle + 2] - contact.point[2];
-        const distance = Math.hypot(dx, dz);
-        if (distance < 1e-6) continue;
-        const influence = this.influence[index];
-        if (influence < 0.02) continue;
-        const along = (positions[particle] - rest[particle]) * contact.normal[0]
-          + (positions[particle + 1] - rest[particle + 1]) * contact.normal[1]
-          + (positions[particle + 2] - rest[particle + 2]) * contact.normal[2];
-        const goal = Math.min(limit, Math.max(0, -along) * gain * influence);
-        this.spreadDirection[index * 2] = dx / distance;
-        this.spreadDirection[index * 2 + 1] = dz / distance;
-        if (goal > this.spreadAmount[index]) {
-          this.spreadAmount[index] += (goal - this.spreadAmount[index]) * rate;
-        }
-      }
-    }
-    this.plasticWork += work;
-
-    for (let index = 0; index < positions.length; index += 1) {
-      this.targets[index] = rest[index] + this.memory[index];
-      positions[index] += this.velocity[index] * damping * FIXED_DT;
-    }
-    for (let index = 0; index < inverseMass.length; index += 1) {
-      const amount = this.spreadAmount[index];
-      if (amount <= 0) continue;
-      this.targets[index * 3] += this.spreadDirection[index * 2] * amount;
-      this.targets[index * 3 + 2] += this.spreadDirection[index * 2 + 1] * amount;
-    }
-
-    for (let edge = 0; edge < this.edgeTargets.length; edge += 1) {
-      const a = edges[edge * 2] * 3;
-      const b = edges[edge * 2 + 1] * 3;
+    for (let e = 0; e < this.edgeTargets.length; e += 1) {
+      const a = edges[e * 2] * 3;
+      const b = edges[e * 2 + 1] * 3;
       const q = this.targets;
-      this.edgeTargets[edge] = Math.hypot(q[a] - q[b], q[a + 1] - q[b + 1], q[a + 2] - q[b + 2]);
-    }
-    for (let tetra = 0; tetra < volumes.length; tetra += 1) {
-      const index = tetra * 4;
-      const volume = signedVolume(this.targets, tets[index], tets[index + 1], tets[index + 2], tets[index + 3]);
-      this.volumeTargets[tetra] = Math.max(volumes[tetra] * 0.4, volumes[tetra] + (volume - volumes[tetra]) * MATERIAL.compressibility);
+      this.edgeTargets[e] = Math.hypot(q[a] - q[b], q[a + 1] - q[b + 1], q[a + 2] - q[b + 2]);
     }
 
+    for (let t = 0; t < volumes.length; t += 1) {
+      const j = t * 4;
+      const v = signedVolume(this.targets, tets[j], tets[j + 1], tets[j + 2], tets[j + 3]);
+      this.volumeTargets[t] = Math.max(volumes[t] * 0.4, volumes[t] + (v - volumes[t]) * this.spec.compressibility);
+    }
+
+    const contact = this.contact;
+    const contactSize = Math.min(...this.cage.radii);
+    const depthSize = contactSize;
+
     if (contact) {
-      const radius = Math.min(...this.cage.radii) * (0.65 + 0.48 * Math.sqrt(contact.intensity)) * (1 + 0.22 * contact.sustain);
-      for (let index = 0; index < inverseMass.length; index += 1) {
-        const particle = index * 3;
-        const dx = rest[particle] - contact.point[0];
-        const dy = rest[particle + 1] - contact.point[1];
-        const dz = rest[particle + 2] - contact.point[2];
-        const distance = Math.hypot(dx, dy, dz);
-        this.influence[index] = Math.exp(-2.5 * distance * distance / (radius * radius));
+      for (let i = 0; i < mass.length; i += 1) {
+        const dx = rest[i * 3] - contact.point[0];
+        const dy = rest[i * 3 + 1] - contact.point[1];
+        const dz = rest[i * 3 + 2] - contact.point[2];
+        const d2 = dx * dx + dy * dy + dz * dz;
+        const radius = contactSize * (0.65 + 0.48 * Math.sqrt(contact.intensity)) * (1 + 0.22 * (contact.sustain ?? 0));
+        this.influence[i] = Math.exp((-2.5 * d2) / (radius * radius));
       }
-    } else {
-      this.influence.fill(0);
     }
 
     this.edgeLambda.fill(0);
     this.volumeLambda.fill(0);
-    for (let iteration = 0; iteration < 6; iteration += 1) {
-      this.solveEdges();
-      this.solveVolumes(false);
-      const alpha = MATERIAL.tetherCompliance / (FIXED_DT * FIXED_DT);
+
+    for (let iter = 0; iter < 6; iter += 1) {
+      this.solveEdges(h);
+      this.solveVolumes(h, false);
+      const alpha = cfg.tetherCompliance / (h * h);
       const tether = 1 / (1 + alpha) / 6;
 
-      for (let index = 0; index < inverseMass.length; index += 1) {
-        const particle = index * 3;
-        if (!inverseMass[index]) {
-          positions[particle] = rest[particle];
-          positions[particle + 1] = rest[particle + 1];
-          positions[particle + 2] = rest[particle + 2];
+      for (let i = 0; i < mass.length; i += 1) {
+        const j = i * 3;
+        if (!mass[i]) {
+          p[j] = rest[j];
+          p[j + 1] = rest[j + 1];
+          p[j + 2] = rest[j + 2];
           continue;
         }
-
-        for (let axis = 0; axis < 3; axis += 1) {
-          positions[particle + axis] += (this.targets[particle + axis] - positions[particle + axis]) * tether;
+        for (let a = 0; a < 3; a += 1) {
+          p[j + a] += (this.targets[j + a] - p[j + a]) * tether;
         }
-
-        if (contact && this.influence[index] > 0.012) {
-          const influence = this.influence[index];
-          const depth = Math.min(this.cage.radii[1] * 0.72, Math.min(...this.cage.radii) * 1.5)
-            * MATERIAL.contactDepth
-            * contact.intensity
-            * influence
-            * (1 + MATERIAL.sustainDepth * contact.sustain);
-          const along = (positions[particle] - rest[particle]) * contact.normal[0]
-            + (positions[particle + 1] - rest[particle + 1]) * contact.normal[1]
-            + (positions[particle + 2] - rest[particle + 2]) * contact.normal[2];
-          const correction = Math.min(0, -depth - along) / (1 + MATERIAL.contactCompliance / (FIXED_DT * FIXED_DT * influence));
-          for (let axis = 0; axis < 3; axis += 1) {
-            positions[particle + axis] += contact.normal[axis] * correction;
+        if (contact && this.influence[i] > 0.012) {
+          const w = this.influence[i];
+          const depth = depthSize * 0.65 * contact.intensity * w * (1 + 0.95 * (contact.sustain ?? 0));
+          const along =
+            (p[j] - rest[j]) * contact.normal[0] +
+            (p[j + 1] - rest[j + 1]) * contact.normal[1] +
+            (p[j + 2] - rest[j + 2]) * contact.normal[2];
+          const correction = Math.min(0, -depth - along) / (1 + cfg.contactCompliance / (h * h * w));
+          for (let a = 0; a < 3; a += 1) {
+            p[j + a] += contact.normal[a] * correction;
           }
         }
-        positions[particle + 1] = Math.max(MATERIAL.floorY, positions[particle + 1]);
+        p[j + 1] = Math.max(0.035, p[j + 1]);
       }
-      this.solveVolumes(true);
+
+      this.solveVolumes(h, true);
     }
 
     let safe = true;
-    for (let tetra = 0; tetra < volumes.length; tetra += 1) {
-      const index = tetra * 4;
-      if (signedVolume(positions, tets[index], tets[index + 1], tets[index + 2], tets[index + 3]) < volumes[tetra] * 0.17) {
+    for (let t = 0; t < volumes.length; t += 1) {
+      const j = t * 4;
+      if (signedVolume(p, tets[j], tets[j + 1], tets[j + 2], tets[j + 3]) < volumes[t] * 0.17) {
         safe = false;
         break;
       }
     }
-    for (let index = 0; index < positions.length; index += 1) {
-      if (!Number.isFinite(positions[index]) || Math.abs(positions[index] - rest[index]) > 2.5) {
+    for (let i = 0; i < p.length; i += 1) {
+      if (!Number.isFinite(p[i]) || Math.abs(p[i] - rest[i]) > 2.5) {
         safe = false;
         break;
       }
     }
-
     if (!safe) {
-      positions.set(previous);
+      p.set(this.previous);
       this.velocity.fill(0);
       this.memory.set(this.previousMemory);
       this.safetyBackoffs += 1;
-      return;
-    }
-
-    for (let index = 0; index < positions.length; index += 1) {
-      this.velocity[index] = (positions[index] - previous[index]) / FIXED_DT;
+    } else {
+      for (let i = 0; i < p.length; i += 1) {
+        this.velocity[i] = (p[i] - this.previous[i]) / h;
+      }
     }
   }
 
-  solveEdges() {
-    const { edges, inverseMass } = this.cage;
-    const alpha = MATERIAL.edgeCompliance / (FIXED_DT * FIXED_DT);
-    for (let edge = 0; edge < this.edgeTargets.length; edge += 1) {
-      const a = edges[edge * 2];
-      const b = edges[edge * 2 + 1];
-      const first = a * 3;
-      const second = b * 3;
-      const weight = inverseMass[a] + inverseMass[b];
-      if (!weight) {
-        continue;
-      }
-      const dx = this.positions[first] - this.positions[second];
-      const dy = this.positions[first + 1] - this.positions[second + 1];
-      const dz = this.positions[first + 2] - this.positions[second + 2];
+  solveEdges(h) {
+    const { edges, inverseMass: mass } = this.cage;
+    const p = this.positions;
+    const alpha = this.config.edgeCompliance / (h * h);
+    for (let e = 0; e < this.edgeTargets.length; e += 1) {
+      const a = edges[e * 2];
+      const b = edges[e * 2 + 1];
+      const i = a * 3;
+      const j = b * 3;
+      const w = mass[a] + mass[b];
+      if (!w) continue;
+      const dx = p[i] - p[j];
+      const dy = p[i + 1] - p[j + 1];
+      const dz = p[i + 2] - p[j + 2];
       const length = Math.hypot(dx, dy, dz);
-      if (length < 1e-8) {
-        continue;
-      }
-      const deltaLambda = (-(length - this.edgeTargets[edge]) - alpha * this.edgeLambda[edge]) / (weight + alpha);
-      this.edgeLambda[edge] += deltaLambda;
-      const scale = deltaLambda / length;
-      this.positions[first] += dx * scale * inverseMass[a];
-      this.positions[first + 1] += dy * scale * inverseMass[a];
-      this.positions[first + 2] += dz * scale * inverseMass[a];
-      this.positions[second] -= dx * scale * inverseMass[b];
-      this.positions[second + 1] -= dy * scale * inverseMass[b];
-      this.positions[second + 2] -= dz * scale * inverseMass[b];
+      if (length < 1e-8) continue;
+      const dl = (-(length - this.edgeTargets[e]) - alpha * this.edgeLambda[e]) / (w + alpha);
+      this.edgeLambda[e] += dl;
+      const s = dl / length;
+      p[i] += dx * s * mass[a];
+      p[i + 1] += dy * s * mass[a];
+      p[i + 2] += dz * s * mass[a];
+      p[j] -= dx * s * mass[b];
+      p[j + 1] -= dy * s * mass[b];
+      p[j + 2] -= dz * s * mass[b];
     }
   }
 
-  solveVolumes(barrier) {
-    const { tets, volumes, inverseMass } = this.cage;
-    const alpha = barrier ? 0 : MATERIAL.volumeCompliance / (FIXED_DT * FIXED_DT);
-    for (let tetra = 0; tetra < volumes.length; tetra += 1) {
-      const index = tetra * 4;
-      const a = tets[index];
-      const b = tets[index + 1];
-      const c = tets[index + 2];
-      const d = tets[index + 3];
-      const volume = signedVolume(this.positions, a, b, c, d);
-      const target = barrier ? volumes[tetra] * MATERIAL.barrierFraction : this.volumeTargets[tetra];
-      if (barrier && volume >= target) {
-        continue;
-      }
+  solveVolumes(h, barrier) {
+    const { tets, volumes, inverseMass: mass } = this.cage;
+    const p = this.positions;
+    const g = this.gradient;
+    const alpha = barrier ? 0 : this.config.volumeCompliance / (h * h);
 
-      const pa = a * 3;
-      const pb = b * 3;
-      const pc = c * 3;
-      const pd = d * 3;
-      const bx = this.positions[pb] - this.positions[pa];
-      const by = this.positions[pb + 1] - this.positions[pa + 1];
-      const bz = this.positions[pb + 2] - this.positions[pa + 2];
-      const cx = this.positions[pc] - this.positions[pa];
-      const cy = this.positions[pc + 1] - this.positions[pa + 1];
-      const cz = this.positions[pc + 2] - this.positions[pa + 2];
-      const dx = this.positions[pd] - this.positions[pa];
-      const dy = this.positions[pd + 1] - this.positions[pa + 1];
-      const dz = this.positions[pd + 2] - this.positions[pa + 2];
-      const scale = 1 / (6 * volumes[tetra]);
-      const g = this.gradient;
-      g[3] = (cy * dz - cz * dy) * scale;
-      g[4] = (cz * dx - cx * dz) * scale;
-      g[5] = (cx * dy - cy * dx) * scale;
-      g[6] = (dy * bz - dz * by) * scale;
-      g[7] = (dz * bx - dx * bz) * scale;
-      g[8] = (dx * by - dy * bx) * scale;
-      g[9] = (by * cz - bz * cy) * scale;
-      g[10] = (bz * cx - bx * cz) * scale;
-      g[11] = (bx * cy - by * cx) * scale;
-      for (let axis = 0; axis < 3; axis += 1) {
-        g[axis] = -g[3 + axis] - g[6 + axis] - g[9 + axis];
+    for (let t = 0; t < volumes.length; t += 1) {
+      const j = t * 4;
+      const a = tets[j] * 3;
+      const b = tets[j + 1] * 3;
+      const c = tets[j + 2] * 3;
+      const d = tets[j + 3] * 3;
+      const v = signedVolume(p, tets[j], tets[j + 1], tets[j + 2], tets[j + 3]);
+      const target = barrier ? volumes[t] * 0.22 : this.volumeTargets[t];
+      if (barrier && v >= target) continue;
+
+      const bx = p[b] - p[a];
+      const by = p[b + 1] - p[a + 1];
+      const bz = p[b + 2] - p[a + 2];
+      const cx = p[c] - p[a];
+      const cy = p[c + 1] - p[a + 1];
+      const cz = p[c + 2] - p[a + 2];
+      const dx = p[d] - p[a];
+      const dy = p[d + 1] - p[a + 1];
+      const dz = p[d + 2] - p[a + 2];
+      const s = 1 / (6 * volumes[t]);
+
+      g[3] = (cy * dz - cz * dy) * s;
+      g[4] = (cz * dx - cx * dz) * s;
+      g[5] = (cx * dy - cy * dx) * s;
+      g[6] = (dy * bz - dz * by) * s;
+      g[7] = (dz * bx - dx * bz) * s;
+      g[8] = (dx * by - dy * bx) * s;
+      g[9] = (by * cz - bz * cy) * s;
+      g[10] = (bz * cx - bx * cz) * s;
+      g[11] = (bx * cy - by * cx) * s;
+      for (let k = 0; k < 3; k += 1) {
+        g[k] = -g[3 + k] - g[6 + k] - g[9 + k];
       }
 
       let denominator = alpha;
-      for (let vertex = 0; vertex < 4; vertex += 1) {
-        const mass = inverseMass[tets[index + vertex]];
-        denominator += mass * (g[vertex * 3] ** 2 + g[vertex * 3 + 1] ** 2 + g[vertex * 3 + 2] ** 2);
+      for (let k = 0; k < 4; k += 1) {
+        for (let axis = 0; axis < 3; axis += 1) {
+          denominator += mass[tets[j + k]] * g[k * 3 + axis] ** 2;
+        }
       }
-      if (denominator < 1e-12) {
-        continue;
-      }
-      const lambda = barrier ? 0 : this.volumeLambda[tetra];
-      const deltaLambda = (-(volume - target) / volumes[tetra] - alpha * lambda) / denominator;
-      if (!barrier) {
-        this.volumeLambda[tetra] += deltaLambda;
-      }
-      for (let vertex = 0; vertex < 4; vertex += 1) {
-        const mass = inverseMass[tets[index + vertex]];
-        const position = tets[index + vertex] * 3;
-        this.positions[position] += mass * deltaLambda * g[vertex * 3];
-        this.positions[position + 1] += mass * deltaLambda * g[vertex * 3 + 1];
-        this.positions[position + 2] += mass * deltaLambda * g[vertex * 3 + 2];
+      if (denominator < 1e-12) continue;
+
+      const lambda = barrier ? 0 : this.volumeLambda[t];
+      const dl = (-(v - target) / volumes[t] - alpha * lambda) / denominator;
+      if (!barrier) this.volumeLambda[t] += dl;
+
+      for (let k = 0; k < 4; k += 1) {
+        for (let axis = 0; axis < 3; axis += 1) {
+          p[tets[j + k] * 3 + axis] += mass[tets[j + k]] * dl * g[k * 3 + axis];
+        }
       }
     }
   }
 
   maxDisplacement() {
-    let maximum = 0;
-    for (let index = 0; index < this.positions.length; index += 3) {
-      maximum = Math.max(maximum, Math.hypot(
-        this.positions[index] - this.cage.rest[index],
-        this.positions[index + 1] - this.cage.rest[index + 1],
-        this.positions[index + 2] - this.cage.rest[index + 2]
-      ));
+    let max = 0;
+    for (let i = 0; i < this.positions.length; i += 3) {
+      max = Math.max(
+        max,
+        Math.hypot(
+          this.positions[i] - this.cage.rest[i],
+          this.positions[i + 1] - this.cage.rest[i + 1],
+          this.positions[i + 2] - this.cage.rest[i + 2]
+        )
+      );
     }
-    return maximum;
+    return max;
+  }
+}
+
+export class FixedClock {
+  constructor() {
+    this.accumulator = 0;
+    this.droppedSeconds = 0;
+  }
+
+  advance(elapsed, step) {
+    if (!Number.isFinite(elapsed) || elapsed < 0) return 0;
+    if (elapsed > 0.25) {
+      this.accumulator = 0;
+      this.droppedSeconds += elapsed;
+      return 0;
+    }
+    this.accumulator += elapsed;
+    let steps = 0;
+    while (this.accumulator + 1e-10 >= FIXED_DT && steps < 8) {
+      step();
+      this.accumulator -= FIXED_DT;
+      steps += 1;
+    }
+    if (this.accumulator >= FIXED_DT) {
+      this.droppedSeconds += this.accumulator;
+      this.accumulator = 0;
+    }
+    return steps;
+  }
+
+  pause() {
+    this.accumulator = 0;
   }
 }

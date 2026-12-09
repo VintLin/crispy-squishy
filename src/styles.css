@@ -25,20 +25,24 @@ button {
 }
 
 button:focus-visible,
-[role="button"]:focus-visible {
-  outline: 3px solid #e36958;
+[role="application"]:focus-visible {
+  outline: 3px solid #7d68d6;
   outline-offset: 3px;
 }
 
 .app-shell {
   --ink: #332c3a;
-  --line: rgba(51, 44, 58, 0.17);
-  --surface: #ffffff;
+  --muted: rgba(51, 44, 58, 0.68);
+  --line: rgba(51, 44, 58, 0.14);
+  --surface: #fbf8f3;
   --button-bg: #ffffff;
+  --accent-bg: #f3effe;
+  --accent-ink: #3f3078;
   display: flex;
-  min-height: 100svh;
+  height: 100svh;
+  overflow: hidden;
   flex-direction: column;
-  padding: clamp(8px, 1.15vw, 16px) clamp(8px, 1.15vw, 16px) 10px;
+  padding: clamp(8px, 1.15vw, 16px) clamp(8px, 1.15vw, 16px) 12px;
   color: var(--ink);
   background: #ffffff;
   transition: color 240ms ease, background 240ms ease;
@@ -46,26 +50,33 @@ button:focus-visible,
 
 .app-shell.is-dark {
   --ink: #f7f1e9;
-  --line: rgba(247, 241, 233, 0.2);
-  --surface: #000000;
-  --button-bg: #000000;
-  background: #000000;
+  --muted: rgba(247, 241, 233, 0.72);
+  --line: rgba(247, 241, 233, 0.18);
+  --surface: #0c0d12;
+  --button-bg: #151720;
+  --accent-bg: #26213d;
+  --accent-ink: #e5ddff;
+  background: #07080b;
 }
 
 .stage-shell {
   position: relative;
-  flex: 0 0 auto;
-  height: calc(100svh - 112px);
+  flex: 1 1 0;
   min-height: 0;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: clamp(12px, 1.5vw, 22px);
-  background: var(--surface);
-  box-shadow: 0 14px 42px rgba(56, 45, 61, 0.1);
+  border-radius: clamp(14px, 1.6vw, 24px);
+  background: radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.9), var(--surface) 74%);
+  box-shadow: 0 14px 42px rgba(56, 45, 61, 0.08);
+}
+
+.app-shell.is-dark .stage-shell {
+  background: radial-gradient(circle at 50% 42%, #191c26, var(--surface) 74%);
 }
 
 .stage-surface {
-  position: relative;
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
@@ -73,7 +84,7 @@ button:focus-visible,
   cursor: grab;
   touch-action: none;
   user-select: none;
-  background: var(--surface);
+  background: transparent;
 }
 
 .stage-surface:active {
@@ -86,13 +97,15 @@ button:focus-visible,
 
 .options-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: clamp(20px, 3vw, 56px);
-  padding: 10px 2px 0;
+  gap: clamp(12px, 2vw, 28px);
+  padding: 12px 4px 2px;
 }
 
 .shape-picker,
+.finish-picker,
 .option-actions {
   display: flex;
   align-items: center;
@@ -100,58 +113,85 @@ button:focus-visible,
 }
 
 .shape-option {
-  display: grid;
-  width: clamp(48px, 5.4vw, 68px);
-  height: clamp(48px, 5.4vw, 68px);
-  padding: 4px;
-  place-items: center;
-  border: 1px solid transparent;
-  border-radius: 50%;
-  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 78px;
+  padding: 6px 10px 7px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--button-bg);
   cursor: pointer;
-  transition: border-color 180ms ease, transform 180ms ease, background 180ms ease;
+  transition: border-color 160ms ease, transform 160ms ease, background 160ms ease, box-shadow 160ms ease;
 }
 
-.shape-option:hover,
-.shape-option.is-selected {
+.shape-option:hover {
   border-color: var(--ink);
-  background: var(--button-bg);
   transform: translateY(-2px);
 }
 
 .shape-option.is-selected {
-  box-shadow: 0 0 0 3px var(--button-bg), 0 0 0 4px var(--ink);
+  border-color: var(--ink);
+  background: var(--accent-bg);
+  color: var(--accent-ink);
+  box-shadow: 0 4px 14px rgba(63, 48, 120, 0.14);
+  transform: translateY(-2px);
 }
 
-.mini-squishy {
-  display: grid;
-  width: 100%;
-  height: 100%;
-  place-items: center;
-  border: 1px solid var(--shape-dark);
-  border-radius: 44% 51% 47% 50%;
-  background: linear-gradient(145deg, #fff0c6, var(--shape-color) 42%, var(--shape-dark));
-  box-shadow: 3px 4px 0 rgba(51, 44, 58, 0.17);
-  transform: rotate(-6deg);
+.shape-thumbnail {
+  width: 52px;
+  height: 34px;
+  display: block;
 }
 
-.mini-squishy i {
-  font-style: normal;
-  font-size: clamp(1.15rem, 2.2vw, 1.7rem);
-  filter: drop-shadow(1px 2px 0 rgba(51, 44, 58, 0.13));
+.shape-name {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.finish-picker {
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--button-bg);
+}
+
+.finish-option {
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.finish-option:hover {
+  background: var(--accent-bg);
+}
+
+.finish-option.is-selected {
+  background: var(--ink);
+  color: var(--button-bg);
 }
 
 .icon-button {
   display: inline-grid;
-  width: clamp(34px, 3.2vw, 42px);
-  height: clamp(34px, 3.2vw, 42px);
+  width: 38px;
+  height: 38px;
   padding: 0;
   place-items: center;
   border: 1px solid var(--line);
   border-radius: 50%;
   background: var(--button-bg);
   cursor: pointer;
-  transition: border-color 180ms ease, background 180ms ease, transform 180ms ease;
+  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
 }
 
 .icon-button:hover,
@@ -165,40 +205,45 @@ button:focus-visible,
   height: 17px;
 }
 
-@media (max-width: 560px) {
+@media (max-width: 720px) {
   .app-shell {
-    padding: 6px 6px 8px;
-  }
-
-  .stage-shell,
-  .stage-surface {
-    height: calc(100svh - 112px);
+    padding: 6px 6px 10px;
   }
 
   .options-bar {
-    justify-content: space-between;
     gap: 8px;
-    padding-inline: 5px;
+    padding-top: 10px;
   }
 
-  .shape-picker,
-  .option-actions {
-    gap: 4px;
+  .shape-picker {
+    width: 100%;
+    justify-content: center;
+    gap: 6px;
   }
 
   .shape-option {
-    width: 46px;
-    height: 46px;
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 5px 6px 6px;
   }
 
-  .option-actions .icon-button {
-    width: 32px;
-    height: 32px;
+  .shape-thumbnail {
+    width: 42px;
+    height: 28px;
   }
 
-  .option-actions .icon {
-    width: 15px;
-    height: 15px;
+  .shape-name {
+    font-size: 11px;
+  }
+
+  .finish-option {
+    padding: 6px 11px;
+    font-size: 12px;
+  }
+
+  .icon-button {
+    width: 34px;
+    height: 34px;
   }
 }
 
