@@ -1,22 +1,102 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=DM+Mono:wght@400&family=Inter:wght@400;500&display=swap");
 
 :root {
-  color: #332c3a;
-  background: #ffffff;
-  font-family: "Space Grotesk", "PingFang SC", "Hiragino Sans GB", sans-serif;
+  --font-sans:
+    "Inter Variable",
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    "PingFang SC",
+    "Noto Sans SC",
+    "Hiragino Sans GB",
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  --font-mono:
+    "DM Mono",
+    ui-monospace,
+    "SFMono-Regular",
+    Menlo,
+    Monaco,
+    Consolas,
+    monospace;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+
+  /* Neutral surface & ink tokens (Light — vint-ui-design canonical) */
+  --bg: #ffffff;
+  --bg-rgb: 255 255 255;
+  --surface: #ffffff;
+  --surface-subtle: #f4f4f2;
+  --surface-muted: #ecece8;
+  --panel: rgba(255, 255, 255, 0.78);
+  --panel-strong: rgba(255, 255, 255, 0.94);
+
+  --ink: #09090b;
+  --body: #5c5c66;
+  --muted: #71717a;
+  --subtle: #a1a1aa;
+
+  --line: rgba(9, 9, 11, 0.09);
+  --line-strong: rgba(9, 9, 11, 0.17);
+  --bevel-top: rgb(255 255 255 / 0.65);
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  --radius-xl: 1rem;
+
+  color-scheme: light;
+  font-family: var(--font-sans);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-* {
+html.dark,
+:root[data-theme="dark"],
+.app-shell.is-dark {
+  /* Neutral surface & ink tokens (Dark — vint-ui-design canonical) */
+  --bg: #050505;
+  --bg-rgb: 5 5 5;
+  --surface: #111113;
+  --surface-subtle: #18181b;
+  --surface-muted: #232329;
+  --panel: rgba(17, 17, 19, 0.72);
+  --panel-strong: rgba(14, 14, 16, 0.94);
+
+  --ink: #f4f4f5;
+  --body: #a1a1aa;
+  --muted: #71717a;
+  --subtle: #52525b;
+
+  --line: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.18);
+  --bevel-top: rgb(255 255 255 / 0.05);
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
+html,
 body {
-  min-width: 320px;
-  min-height: 100vh;
+  width: 100%;
+  height: 100%;
   margin: 0;
-  overflow-x: hidden;
+  overflow: hidden;
+  background-color: var(--bg);
+  color: var(--body);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-regular);
 }
 
 button {
@@ -25,53 +105,42 @@ button {
 }
 
 button:focus-visible,
+a:focus-visible,
 [role="application"]:focus-visible {
-  outline: 3px solid #7d68d6;
-  outline-offset: 3px;
+  outline: 1.5px solid color-mix(in srgb, var(--ink) 45%, transparent);
+  outline-offset: 2px;
 }
+
+::selection {
+  background: rgba(136, 136, 136, 0.24);
+}
+
+/* ==========================================================================
+ * Vint Sub-App Shell — Full-Viewport Canvas Variant (100vw × 100dvh)
+ * ========================================================================== */
 
 .app-shell {
-  --ink: #332c3a;
-  --muted: rgba(51, 44, 58, 0.68);
-  --line: rgba(51, 44, 58, 0.14);
-  --surface: #ffffff;
-  --button-bg: #ffffff;
-  --accent-bg: #f3effe;
-  --accent-ink: #3f3078;
-  display: flex;
-  height: 100svh;
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
   overflow: hidden;
-  flex-direction: column;
-  padding: clamp(8px, 1.15vw, 16px) clamp(8px, 1.15vw, 16px) 12px;
   color: var(--ink);
-  background: #ffffff;
-  transition: color 240ms ease, background 240ms ease;
-}
-
-.app-shell.is-dark {
-  --ink: #f7f1e9;
-  --muted: rgba(247, 241, 233, 0.72);
-  --line: rgba(247, 241, 233, 0.18);
-  --surface: #0c0d12;
-  --button-bg: #151720;
-  --accent-bg: #26213d;
-  --accent-ink: #e5ddff;
-  background: #07080b;
+  background-color: var(--bg);
+  transition: color 200ms ease, background-color 200ms ease;
 }
 
 .stage-shell {
-  position: relative;
-  flex: 1 1 0;
-  min-height: 0;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: clamp(14px, 1.6vw, 24px);
-  background: var(--surface);
-  box-shadow: 0 14px 42px rgba(56, 45, 61, 0.08);
+  background: var(--bg);
 }
 
 .app-shell.is-dark .stage-shell {
-  background: radial-gradient(circle at 50% 42%, #191c26, var(--surface) 74%);
+  background: radial-gradient(circle at 50% 44%, #15161b 0%, #09090b 58%, var(--bg) 100%);
 }
 
 .stage-surface {
@@ -95,157 +164,316 @@ button:focus-visible,
   display: block;
 }
 
+/* ==========================================================================
+ * Bottom Floating Canvas Dock (.ds-frame hairline container)
+ * ========================================================================== */
+
 .options-bar {
+  position: fixed;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom, 14px));
+  transform: translateX(-50%);
+  z-index: 20;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  justify-content: center;
-  gap: clamp(8px, 1.3vw, 18px);
-  padding: 10px 4px 2px;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background-color: var(--panel-strong);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 1px 0 0 var(--bevel-top) inset;
+  transition: border-color 200ms ease, background-color 200ms ease;
 }
 
+.dock-nav-start,
+.dock-nav-end,
 .shape-picker,
+.mode-pickers,
 .finish-picker,
 .option-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
+.dock-nav-start,
+.dock-nav-end,
+.mode-pickers {
+  gap: 8px;
+}
+
+.dock-nav-end {
+  gap: 4px;
+}
+
+.dock-nav-end .dock-divider {
+  margin-right: 4px;
+}
+
+.dock-divider {
+  display: block;
+  width: 1px;
+  height: 22px;
+  flex-shrink: 0;
+  background-color: var(--line);
+}
+
+/* Shape Picker Siblings */
 .shape-option {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  min-width: 68px;
-  padding: 5px 8px 6px;
+  gap: 2px;
+  min-width: 60px;
+  padding: 4px 6px 5px;
   border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--button-bg);
+  border-radius: var(--radius-md);
+  background-color: transparent;
+  color: var(--body);
+  font-weight: var(--weight-regular);
   cursor: pointer;
-  transition: border-color 160ms ease, transform 160ms ease, background 160ms ease, box-shadow 160ms ease;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .shape-option:hover {
-  border-color: var(--ink);
-  transform: translateY(-2px);
+  border-color: var(--line-strong);
+  color: var(--ink);
+  transform: translateY(-1px);
 }
 
 .shape-option.is-selected {
   border-color: var(--ink);
-  background: var(--accent-bg);
-  color: var(--accent-ink);
-  box-shadow: 0 4px 14px rgba(63, 48, 120, 0.14);
-  transform: translateY(-2px);
+  background-color: var(--surface-subtle);
+  color: var(--ink);
+  font-weight: var(--weight-medium);
 }
 
 .shape-thumbnail {
-  width: 52px;
-  height: 34px;
+  width: 44px;
+  height: 29px;
   display: block;
 }
 
 .shape-name {
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.1;
+  font-size: 11.5px;
+  font-weight: inherit;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
   white-space: nowrap;
 }
 
-.finish-picker {
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--button-bg);
-}
-
+/* Finish & Inclusion Hairline Choice Pills (.ds-choice) */
 .finish-option {
-  padding: 8px 14px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: transparent;
-  font-size: 13px;
-  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  color: var(--body);
+  font-size: 12.5px;
+  font-weight: var(--weight-regular);
+  line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease;
 }
 
 .finish-option:hover {
-  background: var(--accent-bg);
+  border-color: var(--line-strong);
+  color: var(--ink);
 }
 
 .finish-option.is-selected {
-  background: var(--ink);
-  color: var(--button-bg);
+  border-color: var(--ink);
+  background-color: var(--surface-subtle);
+  color: var(--ink);
+  font-weight: var(--weight-medium);
 }
 
+/* Hairline Icon Buttons (Navigation & Studio Actions) */
 .icon-button {
-  display: inline-grid;
-  width: 38px;
-  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
   padding: 0;
-  place-items: center;
   border: 1px solid var(--line);
-  border-radius: 50%;
-  background: var(--button-bg);
-  color: inherit;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  color: var(--muted);
   text-decoration: none;
   cursor: pointer;
-  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease;
 }
 
-.icon-button:hover,
-.icon-button[aria-pressed="true"] {
-  border-color: var(--ink);
-  transform: translateY(-2px);
+.icon-button:hover {
+  border-color: var(--line-strong);
+  background-color: color-mix(in srgb, var(--surface-subtle) 65%, transparent);
+  color: var(--ink);
 }
 
 .icon {
-  width: 17px;
-  height: 17px;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
 }
 
-@media (max-width: 720px) {
-  .app-shell {
-    padding: 6px 6px 10px;
-  }
+/* ==========================================================================
+ * Responsive Floating Dock Tiers
+ * ========================================================================== */
 
+@media (max-width: 1079px) {
   .options-bar {
-    gap: 8px;
-    padding-top: 10px;
+    display: grid;
+    grid-template-columns: auto auto auto auto auto;
+    align-items: center;
+    justify-content: space-between;
+    row-gap: 7px;
+    column-gap: 8px;
+    padding: 8px 10px;
   }
 
   .shape-picker {
-    width: 100%;
+    grid-column: 1 / -1;
+    grid-row: 1;
     justify-content: center;
-    gap: 6px;
+    padding-bottom: 7px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .dock-divider-shapes {
+    display: none;
+  }
+
+  .dock-nav-start {
+    grid-row: 2;
+    grid-column: 1;
+  }
+
+  .mode-pickers {
+    grid-row: 2;
+    grid-column: 2;
+  }
+
+  .dock-divider-modes {
+    grid-row: 2;
+    grid-column: 3;
+  }
+
+  .option-actions {
+    grid-row: 2;
+    grid-column: 4;
+  }
+
+  .dock-nav-end {
+    grid-row: 2;
+    grid-column: 5;
+  }
+}
+
+@media (max-width: 659px) {
+  .options-bar {
+    bottom: max(10px, env(safe-area-inset-bottom, 10px));
+    grid-template-columns: auto 1fr auto;
+    width: calc(100vw - 16px);
+    max-width: 440px;
+    padding: 7px 8px;
+    row-gap: 6px;
+    column-gap: 6px;
+  }
+
+  .shape-picker {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 4px;
+    width: 100%;
+    padding-bottom: 6px;
   }
 
   .shape-option {
-    flex: 1 1 0;
     min-width: 0;
-    padding: 5px 6px 6px;
+    padding: 4px 2px 5px;
   }
 
   .shape-thumbnail {
-    width: 42px;
-    height: 28px;
+    width: 38px;
+    height: 25px;
   }
 
   .shape-name {
-    font-size: 11px;
+    font-size: 10.5px;
+  }
+
+  .mode-pickers {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: center;
+    gap: 6px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .dock-divider-modes {
+    display: none;
+  }
+
+  .finish-picker {
+    gap: 3px;
   }
 
   .finish-option {
-    padding: 6px 11px;
+    height: 28px;
+    padding: 0 8px;
     font-size: 12px;
   }
 
-  .icon-button {
-    width: 34px;
-    height: 34px;
+  .dock-nav-start {
+    grid-row: 3;
+    grid-column: 1;
+    gap: 6px;
+  }
+
+  .option-actions {
+    grid-row: 3;
+    grid-column: 2;
+    justify-self: center;
+    gap: 4px;
+  }
+
+  .dock-nav-end {
+    grid-row: 3;
+    grid-column: 3;
+  }
+}
+
+@media (max-width: 359px) {
+  .shape-name {
+    font-size: 10px;
+  }
+
+  .finish-option {
+    padding: 0 7px;
+    font-size: 11.5px;
   }
 }
 
@@ -254,5 +482,9 @@ button:focus-visible,
   *::before,
   *::after {
     transition-duration: 0.01ms !important;
+  }
+
+  .shape-option:hover {
+    transform: none;
   }
 }

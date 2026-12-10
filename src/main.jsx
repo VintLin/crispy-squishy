@@ -157,22 +157,44 @@ function ShapeGlyph({ id }) {
   );
 }
 
+const THEME_STORAGE_KEY = "crispy-squishy:theme";
+
+function loadInitialIsDark() {
+  try {
+    const datasetTheme = document.documentElement.dataset.theme;
+    if (datasetTheme === "dark" || datasetTheme === "light") {
+      return datasetTheme === "dark";
+    }
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === "dark" || saved === "light") {
+      return saved === "dark";
+    }
+    return Boolean(
+      window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+    );
+  } catch {
+    return false;
+  }
+}
+
 function Icon({ name }) {
   const paths = {
-    moon: "M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z",
-    sun: "M12 3V1m0 22v-2M4.22 4.22 2.8 2.8m18.4 18.4-1.42-1.42M3 12H1m22 0h-2M4.22 19.78 2.8 21.2M21.2 2.8l-1.42 1.42M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12Z",
-    volume: "M11 5 6 9H3v6h3l5 4V5Zm4.5 3.5a5 5 0 0 1 0 7M18 5a9 9 0 0 1 0 14",
-    mute: "M11 5 6 9H3v6h3l5 4V5Zm5 6 5 5m0-5-5 5",
-    fullscreen: "M8 3H3v5m13-5h5v5M8 21H3v-5m13 5h5v-5",
-    reset: "M4 10a8 8 0 1 1 2 7M4 4v6h6",
-    rotate: "M19 9c-1-3-13-3-14 0s12 6 14 2M16 7l3 2-3 3M5 15v2c0 4 14 4 14 0v-2",
+    back: "m12 19-7-7 7-7M19 12H5",
+    moon: "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z",
+    sun: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41",
+    volume: "M11 5 6 9H2v6h4l5 4V5Zm4.54 3.46a5 5 0 0 1 0 7.07m3.53-10.6a10 10 0 0 1 0 14.14",
+    mute: "M11 5 6 9H2v6h4l5 4V5Zm11 4-6 6m0-6 6 6",
+    fullscreen: "M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3",
+    minimize: "M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3",
+    reset: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8m0-5v5h5",
+    rotate: "M21 12c0 1.66-4 3-9 3s-9-1.34-9-3 4-3 9-3c2.5 0 4.76.34 6.39.89M16 7l3 2.89L16 12.5",
     github:
-      "M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21",
+      "M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4M9 18c-4.51 2-5-2-7-2",
   };
 
   return (
     <svg aria-hidden="true" className="icon" viewBox="0 0 24 24" fill="none">
-      <path d={paths[name]} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
+      <path d={paths[name]} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
     </svg>
   );
 }
@@ -182,8 +204,9 @@ function App() {
   const [mode, setMode] = useState("crispy");
   const [inclusion, setInclusion] = useState("beads");
   const [status, setStatus] = useState("idle");
-  const [isDark, setIsDark] = useState(false);
+  const [isDark, setIsDark] = useState(loadInitialIsDark);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const stageRef = useRef(null);
   const canvasRef = useRef(null);
@@ -345,7 +368,25 @@ function App() {
 
   useEffect(() => {
     simulationRef.current?.setTheme(isDark);
+    const theme = isDark ? "dark" : "light";
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.classList.toggle("dark", isDark);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute("content", isDark ? "#050505" : "#ffffff");
+    }
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Ignore storage failures in private browsing modes
+    }
   }, [isDark]);
+
+  useEffect(() => {
+    const syncFullscreen = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    return () => document.removeEventListener("fullscreenchange", syncFullscreen);
+  }, []);
 
   return (
     <main className={`app-shell ${isDark ? "is-dark" : ""}`}>
@@ -366,6 +407,18 @@ function App() {
       </section>
 
       <nav className="options-bar" aria-label="造型与材质选择">
+        <div className="dock-nav-start">
+          <a
+            className="icon-button"
+            href="https://vintlin.com/"
+            aria-label="返回 vintlin.com"
+            title="vintlin.com"
+          >
+            <Icon name="back" />
+          </a>
+          <span className="dock-divider" aria-hidden="true" />
+        </div>
+
         <div className="shape-picker" role="group" aria-label="选择造型">
           {SQUISHY_CATALOG.map((item) => (
             <button
@@ -382,55 +435,53 @@ function App() {
           ))}
         </div>
 
-        <div className="finish-picker" role="group" aria-label="选择材质形态">
-          {FINISH_MODES.map((entry) => (
-            <button
-              key={entry.id}
-              type="button"
-              className={`finish-option ${mode === entry.id ? "is-selected" : ""}`}
-              onClick={() => setMode(entry.id)}
-              aria-pressed={mode === entry.id}
-            >
-              {entry.label}
-            </button>
-          ))}
+        <span className="dock-divider dock-divider-shapes" aria-hidden="true" />
+
+        <div className="mode-pickers">
+          <div className="finish-picker" role="group" aria-label="选择材质形态">
+            {FINISH_MODES.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                className={`finish-option ${mode === entry.id ? "is-selected" : ""}`}
+                onClick={() => setMode(entry.id)}
+                aria-pressed={mode === entry.id}
+              >
+                {entry.label}
+              </button>
+            ))}
+          </div>
+
+          <span className="dock-divider" aria-hidden="true" />
+
+          <div className="finish-picker inclusion-picker" role="group" aria-label="选择内部夹心">
+            {INCLUSION_MODES.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                className={`finish-option ${inclusion === entry.id ? "is-selected" : ""}`}
+                onClick={() => setInclusion(entry.id)}
+                aria-pressed={inclusion === entry.id}
+              >
+                {entry.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="finish-picker inclusion-picker" role="group" aria-label="选择内部夹心">
-          {INCLUSION_MODES.map((entry) => (
-            <button
-              key={entry.id}
-              type="button"
-              className={`finish-option ${inclusion === entry.id ? "is-selected" : ""}`}
-              onClick={() => setInclusion(entry.id)}
-              aria-pressed={inclusion === entry.id}
-            >
-              {entry.label}
-            </button>
-          ))}
-        </div>
+        <span className="dock-divider dock-divider-modes" aria-hidden="true" />
 
-        <div className="option-actions">
+        <div className="option-actions" role="group" aria-label="画布操作">
           <button className="icon-button" type="button" onClick={rotate} aria-label="旋转视角" title="旋转">
             <Icon name="rotate" />
           </button>
           <button
             className="icon-button"
             type="button"
-            onClick={() => setIsDark((value) => !value)}
-            aria-label="切换明暗主题"
-            aria-pressed={isDark}
-            title="主题"
-          >
-            <Icon name={isDark ? "sun" : "moon"} />
-          </button>
-          <button
-            className="icon-button"
-            type="button"
             onClick={() => setSoundEnabled((value) => !value)}
-            aria-label="切换音效"
+            aria-label={soundEnabled ? "关闭音效" : "开启音效"}
             aria-pressed={soundEnabled}
-            title="音效"
+            title={soundEnabled ? "静音" : "开启音效"}
           >
             <Icon name={soundEnabled ? "volume" : "mute"} />
           </button>
@@ -441,21 +492,34 @@ function App() {
             className="icon-button"
             type="button"
             onClick={toggleFullscreen}
-            aria-label="全屏显示"
-            title="全屏"
+            aria-label={isFullscreen ? "退出全屏" : "全屏显示"}
+            title={isFullscreen ? "退出全屏" : "全屏"}
           >
-            <Icon name="fullscreen" />
+            <Icon name={isFullscreen ? "minimize" : "fullscreen"} />
           </button>
+        </div>
+
+        <div className="dock-nav-end">
+          <span className="dock-divider" aria-hidden="true" />
           <a
             className="icon-button"
             href="https://github.com/VintLin/crispy-squishy"
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="访问 GitHub 仓库"
+            aria-label="在 GitHub 查看 Crispy Squishy"
             title="GitHub"
           >
             <Icon name="github" />
           </a>
+          <button
+            className="icon-button"
+            type="button"
+            onClick={() => setIsDark((value) => !value)}
+            aria-label={isDark ? "切换到浅色主题" : "切换到深色主题"}
+            title={isDark ? "切换到浅色主题" : "切换到深色主题"}
+          >
+            <Icon name={isDark ? "sun" : "moon"} />
+          </button>
         </div>
       </nav>
     </main>

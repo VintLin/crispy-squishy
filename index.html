@@ -10,6 +10,30 @@
       content="一个可以按压、捏动、听见脆响并看见回弹的脆皮捏捏模拟器。"
     />
     <title>脆皮捏捏 · Crispy Squishy</title>
+    <script>
+      (() => {
+        try {
+          const saved = localStorage.getItem("crispy-squishy:theme");
+          const prefersDark =
+            window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches;
+          const theme =
+            saved === "dark" || saved === "light"
+              ? saved
+              : prefersDark
+                ? "dark"
+                : "light";
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.classList.toggle("dark", theme === "dark");
+          const meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) {
+            meta.setAttribute("content", theme === "dark" ? "#050505" : "#ffffff");
+          }
+        } catch {
+          document.documentElement.dataset.theme = "light";
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
