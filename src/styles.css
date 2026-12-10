@@ -34,7 +34,7 @@ button:focus-visible,
   --ink: #332c3a;
   --muted: rgba(51, 44, 58, 0.68);
   --line: rgba(51, 44, 58, 0.14);
-  --surface: #fbf8f3;
+  --surface: #ffffff;
   --button-bg: #ffffff;
   --accent-bg: #f3effe;
   --accent-ink: #3f3078;
@@ -66,7 +66,7 @@ button:focus-visible,
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: clamp(14px, 1.6vw, 24px);
-  background: radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.9), var(--surface) 74%);
+  background: var(--surface);
   box-shadow: 0 14px 42px rgba(56, 45, 61, 0.08);
 }
 
