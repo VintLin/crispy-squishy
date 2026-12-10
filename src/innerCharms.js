@@ -279,21 +279,22 @@ export class InnerCharms {
             ny /= nLen;
             nz /= nLen;
 
-            const push = overlap * 0.72;
+            const push = overlap * 0.22;
             bead.pos[0] += nx * push;
             bead.pos[1] += ny * push;
             bead.pos[2] += nz * push;
 
-            const kick = Math.min(2.8, overlap * 9.5);
-            bead.vel[0] += nx * kick + tangent[0] * 0.8;
-            bead.vel[1] += ny * kick + tangent[1] * 0.5;
-            bead.vel[2] += nz * kick + tangent[2] * 0.8;
+            // Thick dough / dense gel feel: slow creeping displacement instead of water-like shooting
+            const kick = Math.min(0.42, overlap * 1.35);
+            bead.vel[0] += nx * kick + tangent[0] * 0.22;
+            bead.vel[1] += ny * kick + tangent[1] * 0.14;
+            bead.vel[2] += nz * kick + tangent[2] * 0.22;
           }
         }
       }
 
-      // 3. Integrate viscous gel velocity
-      const drag = Math.exp(-5.2 * stepDt);
+      // 3. Heavy viscous dough/gel damping so beads settle smoothly right where pushed
+      const drag = Math.exp(-18 * stepDt);
       for (const bead of this.beads) {
         bead.vel[0] *= drag;
         bead.vel[1] *= drag;
@@ -303,7 +304,7 @@ export class InnerCharms {
         bead.pos[2] += bead.vel[2] * stepDt;
       }
 
-      // 4. Rigid sphere-to-sphere collision solver (3 iterations so beads bump & push neighbors!)
+      // 4. Rigid sphere-to-sphere separation with heavy viscous collision (no bouncy billiards)
       const count = this.beads.length;
       for (let iter = 0; iter < 3; iter += 1) {
         for (let i = 0; i < count; i += 1) {
@@ -316,7 +317,7 @@ export class InnerCharms {
             const dist = Math.hypot(dx, dy, dz);
             const minDist = a.radius + b.radius + 0.006;
             if (dist < minDist) {
-              const overlap = (minDist - dist) * 0.5;
+              const overlap = (minDist - dist) * 0.42;
               const nx = dist > 1e-4 ? dx / dist : 1;
               const ny = dist > 1e-4 ? dy / dist : 0;
               const nz = dist > 1e-4 ? dz / dist : 0;
@@ -328,14 +329,13 @@ export class InnerCharms {
               b.pos[1] += ny * overlap;
               b.pos[2] += nz * overlap;
 
-              // Transfer momentum on first iteration
               if (iter === 0) {
                 const rvx = b.vel[0] - a.vel[0];
                 const rvy = b.vel[1] - a.vel[1];
                 const rvz = b.vel[2] - a.vel[2];
                 const vn = rvx * nx + rvy * ny + rvz * nz;
                 if (vn < 0) {
-                  const imp = -0.65 * vn;
+                  const imp = -0.15 * vn;
                   a.vel[0] -= imp * nx;
                   a.vel[1] -= imp * ny;
                   a.vel[2] -= imp * nz;
