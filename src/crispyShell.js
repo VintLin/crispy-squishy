@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
-const CELL_COUNT = 112;
-const SHELL_THICKNESS = 0.052;
+const CELL_COUNT = 148;
+const SHELL_THICKNESS = 0.054;
 const SHELL_EMBED_BASE = -0.006;
 
 function seededRandom(seedStart) {
@@ -26,23 +26,99 @@ function rotateAroundAxis(vx, vy, vz, ax, ay, az, angle) {
   ];
 }
 
+function createWaxMicroTextures() {
+  // Subtle hand-poured wax/glaze organic texture (eliminates flat CG plastic sheen)
+  const size = 256;
+  const bumpCanvas = document.createElement("canvas");
+  bumpCanvas.width = size;
+  bumpCanvas.height = size;
+  const bCtx = bumpCanvas.getContext("2d");
+  const bImg = bCtx.createImageData(size, size);
+
+  const roughCanvas = document.createElement("canvas");
+  roughCanvas.width = size;
+  roughCanvas.height = size;
+  const rCtx = roughCanvas.getContext("2d");
+  const rImg = rCtx.createImageData(size, size);
+
+  // Smooth multi-frequency sinusoidal value noise (tileable!)
+  for (let y = 0; y < size; y += 1) {
+    const ty = (y / size) * Math.PI * 2;
+    for (let x = 0; x < size; x += 1) {
+      const tx = (x / size) * Math.PI * 2;
+      const wave1 = Math.sin(tx * 3 + Math.cos(ty * 2)) * Math.cos(ty * 3 - Math.sin(tx * 2));
+      const wave2 = Math.sin(tx * 7 - ty * 5) * 0.5 + Math.cos(tx * 5 + ty * 9) * 0.5;
+      const micro = Math.sin(tx * 19 + ty * 23) * Math.cos(tx * 29 - ty * 17);
+      const val = 0.5 + wave1 * 0.22 + wave2 * 0.14 + micro * 0.08;
+      const bv = Math.max(0, Math.min(255, Math.round(val * 255)));
+      // Roughness varies gently between ~0.18 and ~0.34 for hand-dipped wax glaze feel
+      const rv = Math.max(42, Math.min(92, Math.round(54 + (1 - val) * 34)));
+      const idx = (y * size + x) * 4;
+      bImg.data[idx] = bv;
+      bImg.data[idx + 1] = bv;
+      bImg.data[idx + 2] = bv;
+      bImg.data[idx + 3] = 255;
+
+      rImg.data[idx] = rv;
+      rImg.data[idx + 1] = rv;
+      rImg.data[idx + 2] = rv;
+      rImg.data[idx + 3] = 255;
+    }
+  }
+  bCtx.putImageData(bImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
+
+  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+  bumpMap.wrapS = THREE.RepeatWrapping;
+  bumpMap.wrapT = THREE.RepeatWrapping;
+
+  const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+  roughnessMap.wrapS = THREE.RepeatWrapping;
+  roughnessMap.wrapT = THREE.RepeatWrapping;
+
+  // Higher-frequency chalky frosted grain for broken fracture side walls
+  const frostCanvas = document.createElement("canvas");
+  frostCanvas.width = 128;
+  frostCanvas.height = 128;
+  const fCtx = frostCanvas.getContext("2d");
+  const fImg = fCtx.createImageData(128, 128);
+  const rand = seededRandom(5519);
+  for (let i = 0; i < fImg.data.length; i += 4) {
+    const v = Math.round(90 + rand() * 145);
+    fImg.data[i] = v;
+    fImg.data[i + 1] = v;
+    fImg.data[i + 2] = v;
+    fImg.data[i + 3] = 255;
+  }
+  fCtx.putImageData(fImg, 0, 0);
+  const frostBump = new THREE.CanvasTexture(frostCanvas);
+  frostBump.wrapS = THREE.RepeatWrapping;
+  frostBump.wrapT = THREE.RepeatWrapping;
+
+  return { bumpMap, roughnessMap, frostBump };
+}
+
 export class CrispyShell {
-  constructor(surface, shellHex, doughHex, fractureHex) {
+  constructor(surface, shellHex, doughHex, fractureHex, envMap = null) {
     this.surface = surface;
+    this.envMap = envMap;
     this.shellColor = new THREE.Color(shellHex);
     this.doughColor = new THREE.Color(doughHex);
     this.fractureColor = fractureHex
       ? new THREE.Color(fractureHex)
-      : this.shellColor.clone().lerp(new THREE.Color("#ffffff"), 0.56);
-    // Warm/harmonious crevice shadow tint (never muddy gray)
-    this.creviceColor = this.doughColor.clone().multiplyScalar(0.84);
+      : this.shellColor.clone().lerp(new THREE.Color("#ffffff"), 0.58);
+    // Stress-whitened glaze color right along incipient cracks
+    this.whitenColor = this.shellColor.clone().lerp(new THREE.Color("#ffffff"), 0.62);
+    this.creviceColor = this.doughColor.clone().multiplyScalar(0.82);
 
+    this.textures = createWaxMicroTextures();
     this.group = new THREE.Group();
     this.cells = [];
     this.vertToCell = new Int16Array(surface.rest.length / 3).fill(-1);
     this.isBoundaryVert = new Uint8Array(surface.rest.length / 3);
     this.doughMix = new Float32Array(surface.rest.length / 3);
     this.speckleNoise = new Float32Array(surface.rest.length / 3);
+    this.shellColorDirty = false;
 
     const rand = seededRandom(4207);
     for (let i = 0; i < this.speckleNoise.length; i += 1) {
@@ -50,19 +126,20 @@ export class CrispyShell {
     }
 
     this.buildVoronoiShell();
-    this.buildCrumbs();
+    this.buildTableCrumbs();
+    this.buildAdheredMicroCrumbs();
   }
 
   buildVoronoiShell() {
-    const { rest, indices } = this.surface;
+    const { rest, logical, indices } = this.surface;
     const vertCount = rest.length / 3;
     const triCount = indices.length / 3;
-    const rand = seededRandom(1337);
+    const rand = seededRandom(1777);
 
-    // 1. Multi-scale organic seeds (weighted Voronoi / power diagram)
-    // Mixes larger glaze flakes with smaller crunchy chips for natural fracture patterns
+    // 1. Multi-scale irregular seeds (sharper splinters mixed with larger outer flakes)
     const seeds = [];
     const seedBias = [];
+    const seedAniso = [];
     const minDist2 = new Float32Array(vertCount).fill(Infinity);
     let nextSeed = Math.floor(rand() * vertCount);
 
@@ -71,9 +148,10 @@ export class CrispyShell {
       const sy = rest[nextSeed * 3 + 1];
       const sz = rest[nextSeed * 3 + 2];
       seeds.push([sx, sy, sz]);
-      // Organic scale variation: ~35% larger flakes, ~65% medium-to-small chips
-      const isLarge = s % 3 === 0;
-      seedBias.push(isLarge ? 0.032 + rand() * 0.025 : -0.015 + rand() * 0.025);
+      const isLarge = s % 4 === 0;
+      seedBias.push(isLarge ? 0.036 + rand() * 0.028 : -0.018 + rand() * 0.024);
+      // Slight anisotropic stretch makes shards more angular & realistic than round pebbles
+      seedAniso.push([0.82 + rand() * 0.38, 0.82 + rand() * 0.38, 0.82 + rand() * 0.38]);
 
       let farthest = 0;
       let farthestDist = -1;
@@ -83,7 +161,7 @@ export class CrispyShell {
         const dz = rest[v * 3 + 2] - sz;
         const d2 = dx * dx + dy * dy + dz * dz;
         if (d2 < minDist2[v]) minDist2[v] = d2;
-        const jittered = minDist2[v] * (0.72 + 0.56 * rand());
+        const jittered = minDist2[v] * (0.68 + 0.64 * rand());
         if (jittered > farthestDist) {
           farthestDist = jittered;
           farthest = v;
@@ -92,7 +170,7 @@ export class CrispyShell {
       nextSeed = farthest;
     }
 
-    // 2. Assign each triangle to its nearest weighted seed
+    // 2. Assign each triangle to its nearest anisotropic weighted seed
     const cellTris = Array.from({ length: CELL_COUNT }, () => []);
     for (let t = 0; t < triCount; t += 1) {
       const a = indices[t * 3];
@@ -105,9 +183,9 @@ export class CrispyShell {
       let best = 0;
       let bestScore = Infinity;
       for (let s = 0; s < CELL_COUNT; s += 1) {
-        const dx = cx - seeds[s][0];
-        const dy = cy - seeds[s][1];
-        const dz = cz - seeds[s][2];
+        const dx = (cx - seeds[s][0]) * seedAniso[s][0];
+        const dy = (cy - seeds[s][1]) * seedAniso[s][1];
+        const dz = (cz - seeds[s][2]) * seedAniso[s][2];
         const score = dx * dx + dy * dy + dz * dz - seedBias[s];
         if (score < bestScore) {
           bestScore = score;
@@ -117,7 +195,7 @@ export class CrispyShell {
       cellTris[best].push(a, b, c);
     }
 
-    // 2b. Identify boundary chains for crisp polygonal fracture edges (only blended once cracked!)
+    // 2b. Identify boundary chains for crisp fracture lines (blended only once stressed/cracked)
     const vertCells = Array.from({ length: vertCount }, () => new Set());
     for (let s = 0; s < CELL_COUNT; s += 1) {
       const tris = cellTris[s];
@@ -161,10 +239,22 @@ export class CrispyShell {
       }
     }
 
-    // 3. Build extruded 3D prism geometry (top cap + crisp bright fracture side walls with bottom AO)
+    // 3. Build dual-material BufferGeometry: Group 0 = glossy hand-poured top glaze, Group 1 = matte frosted fracture walls
     const outPositions = [];
     const outColors = [];
-    const outIndices = [];
+    const outUvs = [];
+    const topIndices = [];
+    const wallIndices = [];
+
+    const uvOf = (orig) => {
+      const lx = logical[orig * 3];
+      const ly = logical[orig * 3 + 1];
+      const lz = logical[orig * 3 + 2];
+      return [(Math.atan2(lz, lx) / (2 * Math.PI) + 0.5) * 3, ((ly + 1) / 2) * 3];
+    };
+
+    const wallTopColor = this.fractureColor;
+    const wallBotColor = this.fractureColor.clone().lerp(this.shellColor, 0.28).multiplyScalar(0.84);
 
     for (let s = 0; s < CELL_COUNT; s += 1) {
       const tris = cellTris[s];
@@ -199,14 +289,18 @@ export class CrispyShell {
       }
 
       const boundaryEdges = [];
+      const boundaryVertSet = new Set();
       for (const [u, v] of directedEdges) {
         if (!edgeSet.has(`${v},${u}`)) {
           boundaryEdges.push([u, v]);
+          boundaryVertSet.add(u);
+          boundaryVertSet.add(v);
         }
       }
 
       const topStart = outPositions.length / 3;
       const topBindings = [];
+      const topIsEdge = [];
       let rcx = 0;
       let rcy = 0;
       let rcz = 0;
@@ -220,7 +314,10 @@ export class CrispyShell {
         rcz += z;
         outPositions.push(x, y, z);
         outColors.push(this.shellColor.r, this.shellColor.g, this.shellColor.b);
+        const [uCoord, vCoord] = uvOf(orig);
+        outUvs.push(uCoord, vCoord);
         topBindings.push(orig);
+        topIsEdge.push(boundaryVertSet.has(orig) ? 1 : 0);
         this.vertToCell[orig] = this.cells.length;
       }
       rcx /= origVerts.length;
@@ -228,49 +325,44 @@ export class CrispyShell {
       rcz /= origVerts.length;
 
       for (let i = 0; i < tris.length; i += 3) {
-        outIndices.push(
+        topIndices.push(
           topStart + localMap.get(tris[i]),
           topStart + localMap.get(tris[i + 1]),
           topStart + localMap.get(tris[i + 2])
         );
       }
 
-      // Crisp bright fracture walls with subtle bottom crevice AO gradient
       const wallStart = outPositions.length / 3;
       const wallBindings = [];
-      const wallTopColor = this.fractureColor;
-      const wallBotColor = this.fractureColor.clone().lerp(this.shellColor, 0.32).multiplyScalar(0.84);
-
       for (const [u, v] of boundaryEdges) {
         const base = outPositions.length / 3;
         const pairs = [
-          [u, 1],
-          [v, 1],
-          [v, 0],
-          [u, 0],
+          [u, 1, 0, 1],
+          [v, 1, 1, 1],
+          [v, 0, 1, 0],
+          [u, 0, 0, 0],
         ];
-        for (const [orig, isTop] of pairs) {
+        for (const [orig, isTop, wu, wv] of pairs) {
           outPositions.push(rest[orig * 3], rest[orig * 3 + 1], rest[orig * 3 + 2]);
           const wc = isTop ? wallTopColor : wallBotColor;
           outColors.push(wc.r, wc.g, wc.b);
+          outUvs.push(wu * 2, wv * 0.5);
           wallBindings.push(orig, isTop);
         }
-        outIndices.push(base, base + 3, base + 2, base, base + 2, base + 1);
+        wallIndices.push(base, base + 3, base + 2, base, base + 2, base + 1);
       }
-
-      const ax = rand() * 2 - 1;
-      const ay = rand() * 2 - 1;
-      const az = rand() * 2 - 1;
-      const aLen = Math.hypot(ax, ay, az) || 1;
 
       this.cells.push({
         restCenter: [rcx, rcy, rcz],
         topStart,
         topBindings,
+        topIsEdge,
+        boundaryVerts: [...boundaryVertSet],
         wallStart,
         wallBindings,
-        tiltAxisSeed: [ax / aLen, ay / aLen, az / aLen],
-        maxTilt: (0.16 + rand() * 0.24) * (rand() > 0.5 ? 1 : -1),
+        buckleAxis: [1, 0, 0],
+        hasBuckleAxis: false,
+        buckleStrength: 0.24 + rand() * 0.16,
         hairline: 0,
         damage: 0,
         embed: 0,
@@ -278,32 +370,52 @@ export class CrispyShell {
       });
     }
 
+    const mergedIndices = [...topIndices, ...wallIndices];
     this.geometry = new THREE.BufferGeometry();
     this.geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(outPositions), 3));
     this.geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(outColors), 3));
-    this.geometry.setIndex(outIndices);
+    this.geometry.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(outUvs), 2));
+    this.geometry.setIndex(mergedIndices);
+    this.geometry.addGroup(0, topIndices.length, 0);
+    this.geometry.addGroup(topIndices.length, wallIndices.length, 1);
     this.geometry.computeVertexNormals();
 
-    this.material = new THREE.MeshPhysicalMaterial({
+    // Material 0: Glossy hand-poured wax/sugar glaze
+    this.topMaterial = new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
       vertexColors: true,
-      roughness: 0.22,
+      roughness: 0.26,
+      roughnessMap: this.textures.roughnessMap,
+      bumpMap: this.textures.bumpMap,
+      bumpScale: 0.008,
       metalness: 0,
-      clearcoat: 0.8,
+      clearcoat: 0.85,
       clearcoatRoughness: 0.14,
+      envMap: this.envMap,
+      envMapIntensity: 0.65,
       side: THREE.FrontSide,
     });
 
-    this.mesh = new THREE.Mesh(this.geometry, this.material);
+    // Material 1: Chalky frosted matte broken cross-section wall
+    this.wallMaterial = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.92,
+      metalness: 0,
+      bumpMap: this.textures.frostBump,
+      bumpScale: 0.015,
+      side: THREE.FrontSide,
+    });
+
+    this.mesh = new THREE.Mesh(this.geometry, [this.topMaterial, this.wallMaterial]);
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = false;
     this.mesh.frustumCulled = false;
     this.group.add(this.mesh);
   }
 
-  buildCrumbs() {
-    // Real 3D tumbling polygonal crispy chips via InstancedMesh
-    this.crumbCount = 56;
+  buildTableCrumbs() {
+    this.crumbCount = 64;
     this.crumbData = Array.from({ length: this.crumbCount }, () => ({
       active: false,
       resting: false,
@@ -316,13 +428,15 @@ export class CrispyShell {
     this.crumbCursor = 0;
     this.crumbDummy = new THREE.Object3D();
 
-    const chipGeo = new THREE.CylinderGeometry(0.042, 0.036, 0.014, 5, 1);
+    const chipGeo = new THREE.CylinderGeometry(0.038, 0.032, 0.013, 5, 1);
     const chipMat = new THREE.MeshPhysicalMaterial({
-      color: this.shellColor.clone().lerp(this.fractureColor, 0.25),
+      color: this.shellColor.clone().lerp(this.fractureColor, 0.22),
       roughness: 0.28,
       metalness: 0,
-      clearcoat: 0.65,
-      clearcoatRoughness: 0.2,
+      clearcoat: 0.7,
+      clearcoatRoughness: 0.18,
+      envMap: this.envMap,
+      envMapIntensity: 0.55,
     });
 
     this.crumbs = new THREE.InstancedMesh(chipGeo, chipMat, this.crumbCount);
@@ -340,7 +454,39 @@ export class CrispyShell {
     this.group.add(this.crumbs);
   }
 
-  spawnCrumbs(origin, normal, count = 3) {
+  buildAdheredMicroCrumbs() {
+    // Fine sugar/wax crumbs that stick right inside cracked seams and the finger crater
+    this.microCount = 120;
+    this.microData = Array.from({ length: this.microCount }, () => ({
+      active: false,
+      origVert: 0,
+      jitter: [0, 0, 0],
+      rot: new THREE.Euler(),
+      scale: new THREE.Vector3(1, 1, 1),
+    }));
+    this.microCursor = 0;
+    this.microDummy = new THREE.Object3D();
+
+    const geo = new THREE.DodecahedronGeometry(0.015, 0);
+    const mat = new THREE.MeshStandardMaterial({
+      color: this.fractureColor,
+      roughness: 0.85,
+      metalness: 0,
+    });
+    this.microCrumbs = new THREE.InstancedMesh(geo, mat, this.microCount);
+    this.microCrumbs.frustumCulled = false;
+
+    this.microDummy.position.set(0, -10, 0);
+    this.microDummy.scale.set(0, 0, 0);
+    this.microDummy.updateMatrix();
+    for (let i = 0; i < this.microCount; i += 1) {
+      this.microCrumbs.setMatrixAt(i, this.microDummy.matrix);
+    }
+    this.microCrumbs.instanceMatrix.needsUpdate = true;
+    this.group.add(this.microCrumbs);
+  }
+
+  spawnTableCrumbs(origin, normal, count = 3) {
     for (let k = 0; k < count; k += 1) {
       const idx = this.crumbCursor;
       this.crumbCursor = (this.crumbCursor + 1) % this.crumbCount;
@@ -353,9 +499,9 @@ export class CrispyShell {
         origin[2] + (Math.random() - 0.5) * 0.14
       );
       chip.vel.set(
-        normal[0] * 1.1 + (Math.random() - 0.5) * 2.2,
-        Math.abs(normal[1]) * 1.5 + 1.0 + Math.random() * 1.1,
-        normal[2] * 1.1 + (Math.random() - 0.5) * 2.2
+        normal[0] * 1.05 + (Math.random() - 0.5) * 2.1,
+        Math.abs(normal[1]) * 1.45 + 0.95 + Math.random() * 1.0,
+        normal[2] * 1.05 + (Math.random() - 0.5) * 2.1
       );
       chip.rot.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
       chip.angVel.set(
@@ -363,21 +509,45 @@ export class CrispyShell {
         (Math.random() - 0.5) * 14,
         (Math.random() - 0.5) * 14
       );
-      const s = 0.65 + Math.random() * 0.9;
-      chip.scale.set(s * (0.8 + Math.random() * 0.5), s, s * (0.8 + Math.random() * 0.5));
+      const s = 0.55 + Math.random() * 0.85;
+      chip.scale.set(s * (0.8 + Math.random() * 0.55), s, s * (0.8 + Math.random() * 0.55));
+    }
+  }
+
+  spawnAdheredCrumbs(cell, count = 4) {
+    if (!cell.boundaryVerts.length) return;
+    for (let k = 0; k < count; k += 1) {
+      const idx = this.microCursor;
+      this.microCursor = (this.microCursor + 1) % this.microCount;
+      const crumb = this.microData[idx];
+      crumb.active = true;
+      crumb.origVert = cell.boundaryVerts[Math.floor(Math.random() * cell.boundaryVerts.length)];
+      crumb.jitter = [
+        (Math.random() - 0.5) * 0.032,
+        (Math.random() - 0.5) * 0.02,
+        (Math.random() - 0.5) * 0.032,
+      ];
+      crumb.rot.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+      const s = 0.65 + Math.random() * 0.95;
+      crumb.scale.set(s * 1.2, s * 0.45, s * 0.95);
     }
   }
 
   applyContact(contactPoint, contactNormal, intensity, dt, tangent = [0, 0, 0]) {
-    if (!contactPoint || intensity < 0.06) {
-      return { newlyCrackedCount: 0, crackedRatio: this.crackedRatio(), mergedRatio: this.mergedRatio() };
+    if (!contactPoint || intensity < 0.05) {
+      return {
+        newlyCrackedCount: 0,
+        microCreaked: false,
+        crackedRatio: this.crackedRatio(),
+        mergedRatio: this.mergedRatio(),
+      };
     }
 
-    const radius = 0.82;
+    const radius = 0.84;
     let newlyCrackedCount = 0;
+    let microCreaked = false;
 
     for (const cell of this.cells) {
-      if (cell.embed >= 1) continue;
       const dx = cell.restCenter[0] - contactPoint[0];
       const dy = cell.restCenter[1] - contactPoint[1];
       const dz = cell.restCenter[2] - contactPoint[2];
@@ -388,22 +558,45 @@ export class CrispyShell {
       const pressure = falloff * intensity;
 
       if (cell.damage === 0) {
-        // Stage 1: hairline pre-crack appears on light press
-        if (pressure > 0.08) {
-          cell.hairline = Math.min(1, cell.hairline + dt * 4.5 * pressure);
+        if (pressure > 0.07) {
+          const prevHairline = cell.hairline;
+          cell.hairline = Math.min(1, cell.hairline + dt * 4.2 * pressure);
+          if (prevHairline < 0.25 && cell.hairline >= 0.25) {
+            microCreaked = true;
+          }
+          this.shellColorDirty = true;
         }
-        // Stage 2: crisp rupture once threshold or hairline maturity is reached
-        if (pressure > 0.22 || cell.hairline >= 0.85) {
+        if (pressure > 0.21 || cell.hairline >= 0.86) {
           cell.hairline = 1;
-          cell.damage = Math.min(1, 0.38 + 0.52 * falloff);
+          cell.damage = Math.min(1, 0.42 + 0.48 * falloff);
+          this.shellColorDirty = true;
+
+          // Compute real crater buckling axis: radial × normal
+          // Rotating by +angle plunges inner edge DOWN into the crater and lifts outer edge UP!
+          if (!cell.hasBuckleAxis) {
+            const rx = d > 1e-3 ? dx / d : 1;
+            const ry = d > 1e-3 ? dy / d : 0;
+            const rz = d > 1e-3 ? dz / d : 0;
+            const nx = contactNormal[0];
+            const ny = contactNormal[1];
+            const nz = contactNormal[2];
+            let bx = ry * nz - rz * ny;
+            let by = rz * nx - rx * nz;
+            let bz = rx * ny - ry * nx;
+            const bLen = Math.hypot(bx, by, bz);
+            if (bLen > 1e-3) {
+              cell.buckleAxis = [bx / bLen, by / bLen, bz / bLen];
+              cell.hasBuckleAxis = true;
+            }
+          }
+
           newlyCrackedCount += 1;
-          this.spawnCrumbs(cell.restCenter, contactNormal, falloff > 0.55 ? 3 : 2);
+          this.spawnTableCrumbs(cell.restCenter, contactNormal, falloff > 0.55 ? 3 : 2);
+          this.spawnAdheredCrumbs(cell, 4);
         }
       } else {
         cell.damage = Math.min(1, cell.damage + dt * 1.45 * falloff * (0.4 + intensity));
         const dragSpeed = Math.hypot(tangent[0], tangent[1], tangent[2]);
-        // Only actual tangential dragging/kneading gradually presses shards partway into the dough.
-        // A pure vertical press cracks and sinks the shell together with the dough without vanishing.
         if (dragSpeed > 0.06) {
           const dragFactor = Math.min(1, dragSpeed * 1.8);
           const slipGain = dt * 0.28 * falloff * (1 - cell.embed * 0.6);
@@ -412,7 +605,6 @@ export class CrispyShell {
           cell.slide[2] = Math.max(-0.1, Math.min(0.1, cell.slide[2] + tangent[2] * slipGain));
 
           if (cell.damage >= 0.5) {
-            // Cap embed at 0.52 so shards stay visibly embedded on the surface and never vanish
             cell.embed = Math.min(0.52, cell.embed + dt * 0.22 * falloff * dragFactor);
           }
         }
@@ -421,6 +613,7 @@ export class CrispyShell {
 
     return {
       newlyCrackedCount,
+      microCreaked,
       crackedRatio: this.crackedRatio(),
       mergedRatio: this.mergedRatio(),
     };
@@ -447,11 +640,13 @@ export class CrispyShell {
       cell.hairline = 0;
       cell.damage = 0;
       cell.embed = 0;
+      cell.hasBuckleAxis = false;
       cell.slide[0] = 0;
       cell.slide[1] = 0;
       cell.slide[2] = 0;
     }
     this.doughMix.fill(0);
+    this.shellColorDirty = true;
 
     this.crumbDummy.position.set(0, -10, 0);
     this.crumbDummy.scale.set(0, 0, 0);
@@ -462,13 +657,23 @@ export class CrispyShell {
       this.crumbs.setMatrixAt(i, this.crumbDummy.matrix);
     }
     this.crumbs.instanceMatrix.needsUpdate = true;
+
+    this.microDummy.position.set(0, -10, 0);
+    this.microDummy.scale.set(0, 0, 0);
+    this.microDummy.updateMatrix();
+    for (let i = 0; i < this.microCount; i += 1) {
+      this.microData[i].active = false;
+      this.microCrumbs.setMatrixAt(i, this.microDummy.matrix);
+    }
+    this.microCrumbs.instanceMatrix.needsUpdate = true;
   }
 
   update(innerPositions, innerNormals, innerColors, dt = 1 / 60) {
     const out = this.geometry.getAttribute("position").array;
+    const shellColors = this.shellColorDirty ? this.geometry.getAttribute("color").array : null;
 
     for (const cell of this.cells) {
-      const { topStart, topBindings, wallStart, wallBindings, hairline, damage, embed, slide } = cell;
+      const { topStart, topBindings, topIsEdge, wallStart, wallBindings, hairline, damage, embed, slide } = cell;
       const count = topBindings.length;
 
       let cx = 0;
@@ -495,34 +700,42 @@ export class CrispyShell {
       ncy /= nLen;
       ncz /= nLen;
 
+      // Stress whitening along crack boundaries
+      if (shellColors) {
+        const sr = this.shellColor.r;
+        const sg = this.shellColor.g;
+        const sb = this.shellColor.b;
+        const wr = this.whitenColor.r;
+        const wg = this.whitenColor.g;
+        const wb = this.whitenColor.b;
+        const edgeWhite = Math.min(1, hairline * 0.65 + damage * 0.35);
+        const bodyWhite = damage * 0.12;
+        for (let i = 0; i < count; i += 1) {
+          const w = topIsEdge[i] ? edgeWhite : bodyWhite;
+          const o = (topStart + i) * 3;
+          shellColors[o] = sr + (wr - sr) * w;
+          shellColors[o + 1] = sg + (wg - sg) * w;
+          shellColors[o + 2] = sb + (wb - sb) * w;
+        }
+      }
+
       const intact = damage === 0 && hairline === 0;
-      const smoothBlend = damage > 0 ? Math.min(1, damage * 2.2) : hairline * 0.55;
-      // Keep cracked shards solid and visible: slight gap on crack, gentle partial tuck-in on knead
+      const smoothBlend = damage > 0 ? Math.min(1, damage * 2.2) : hairline * 0.5;
       const shrink =
         damage > 0
-          ? 0.078 * damage + 0.16 * embed
+          ? 0.072 * damage + 0.15 * embed
           : hairline > 0
-            ? 0.024 * hairline
+            ? 0.02 * hairline
             : 0;
       const keep = 1 - shrink;
-      const tiltAngle = damage > 0 ? damage * (1 - embed * 0.75) * cell.maxTilt : 0;
+      const buckleAngle = damage > 0 ? damage * (1 - embed * 0.7) * cell.buckleStrength : 0;
       const topH =
         damage > 0
-          ? SHELL_THICKNESS * (1 - 0.52 * embed) + 0.01 * damage * (1 - embed)
-          : SHELL_THICKNESS + 0.004 * hairline;
+          ? SHELL_THICKNESS * (1 - 0.48 * embed) + 0.012 * damage * (1 - embed)
+          : SHELL_THICKNESS + 0.003 * hairline;
       const botH = damage > 0 ? SHELL_EMBED_BASE - 0.008 * embed : SHELL_EMBED_BASE;
 
-      let ax = cell.tiltAxisSeed[0];
-      let ay = cell.tiltAxisSeed[1];
-      let az = cell.tiltAxisSeed[2];
-      const dot = ax * ncx + ay * ncy + az * ncz;
-      ax -= dot * ncx;
-      ay -= dot * ncy;
-      az -= dot * ncz;
-      const aLen = Math.hypot(ax, ay, az) || 1;
-      ax /= aLen;
-      ay /= aLen;
-      az /= aLen;
+      const [ax, ay, az] = cell.buckleAxis;
 
       const getPos = (orig) => {
         const j = orig * 3;
@@ -562,8 +775,8 @@ export class CrispyShell {
         let rx = (px - cx) * keep;
         let ry = (py - cy) * keep;
         let rz = (pz - cz) * keep;
-        if (Math.abs(tiltAngle) > 1e-4) {
-          [rx, ry, rz] = rotateAroundAxis(rx, ry, rz, ax, ay, az, tiltAngle);
+        if (Math.abs(buckleAngle) > 1e-4) {
+          [rx, ry, rz] = rotateAroundAxis(rx, ry, rz, ax, ay, az, buckleAngle);
         }
         out[outIdx] = cx + rx + slide[0] * (1 - embed) + nx * h;
         out[outIdx + 1] = cy + ry + slide[1] * (1 - embed) + ny * h;
@@ -580,9 +793,13 @@ export class CrispyShell {
     }
 
     this.geometry.getAttribute("position").needsUpdate = true;
+    if (this.shellColorDirty) {
+      this.geometry.getAttribute("color").needsUpdate = true;
+      this.shellColorDirty = false;
+    }
     this.geometry.computeVertexNormals();
 
-    // Update clean, bright inner dough colors with harmonious crevice AO + crisp colorful speckles
+    // Update inner dough colors with crevice AO + colorful speckles
     if (innerColors) {
       const vCount = this.surface.rest.length / 3;
       const sr = this.shellColor.r;
@@ -604,17 +821,15 @@ export class CrispyShell {
         }
         const m = this.doughMix[v];
 
-        // Subtle crevice AO on exposed seam edges right next to cracked shards
         const ao =
           cell && cell.damage > 0 && cell.embed < 0.75 && this.isBoundaryVert[v]
-            ? 0.48 * cell.damage * (1 - cell.embed)
+            ? 0.52 * cell.damage * (1 - cell.embed)
             : 0;
 
         let r = dr + (cr - dr) * ao;
         let g = dg + (cg - dg) * ao;
         let b = db + (cb - db) * ao;
 
-        // Crisp colorful shell flecks embedded into clean pastel dough (never muddy)
         if (m > 0.01) {
           const n = this.speckleNoise[v];
           const fleck = n > 0.62 ? m * 0.85 : m * 0.24;
@@ -629,7 +844,28 @@ export class CrispyShell {
       }
     }
 
-    // Update 3D tumbling shard crumbs with table bounce
+    // Update surface-adhered micro-crumbs inside cracked seams
+    let anyMicro = false;
+    for (let i = 0; i < this.microCount; i += 1) {
+      const crumb = this.microData[i];
+      if (!crumb.active) continue;
+      anyMicro = true;
+      const j = crumb.origVert * 3;
+      this.microDummy.position.set(
+        innerPositions[j] + innerNormals[j] * 0.011 + crumb.jitter[0],
+        innerPositions[j + 1] + innerNormals[j + 1] * 0.011 + crumb.jitter[1],
+        innerPositions[j + 2] + innerNormals[j + 2] * 0.011 + crumb.jitter[2]
+      );
+      this.microDummy.rotation.copy(crumb.rot);
+      this.microDummy.scale.copy(crumb.scale);
+      this.microDummy.updateMatrix();
+      this.microCrumbs.setMatrixAt(i, this.microDummy.matrix);
+    }
+    if (anyMicro) {
+      this.microCrumbs.instanceMatrix.needsUpdate = true;
+    }
+
+    // Update 3D tumbling tabletop chips
     let anyCrumbMoved = false;
     for (let i = 0; i < this.crumbCount; i += 1) {
       const chip = this.crumbData[i];
@@ -671,8 +907,14 @@ export class CrispyShell {
 
   dispose() {
     this.geometry.dispose();
-    this.material.dispose();
+    this.topMaterial.dispose();
+    this.wallMaterial.dispose();
+    this.textures.bumpMap.dispose();
+    this.textures.roughnessMap.dispose();
+    this.textures.frostBump.dispose();
     this.crumbs.geometry.dispose();
     this.crumbs.material.dispose();
+    this.microCrumbs.geometry.dispose();
+    this.microCrumbs.material.dispose();
   }
 }

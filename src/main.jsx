@@ -218,11 +218,13 @@ function App() {
       if (ready && simulationRef.current) {
         simulationRef.current.soundFeedback = (pressure) => sound.update(pressure);
         simulationRef.current.onCrack = (count) => sound.triggerCrack(count);
+        simulationRef.current.onMicroCreak = () => sound.triggerMicroCreak();
         simulationRef.current.onMergedChange = (ratio) => sound.setMergedRatio(ratio);
       }
     } else if (simulationRef.current && !simulationRef.current.soundFeedback) {
       simulationRef.current.soundFeedback = (pressure) => sound.update(pressure);
       simulationRef.current.onCrack = (count) => sound.triggerCrack(count);
+      simulationRef.current.onMicroCreak = () => sound.triggerMicroCreak();
       simulationRef.current.onMergedChange = (ratio) => sound.setMergedRatio(ratio);
     }
   }, [mode]);

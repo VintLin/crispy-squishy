@@ -106,14 +106,40 @@ export class SoundEngine {
     src.stop(now + duration + 0.02);
   }
 
+  triggerMicroCreak() {
+    if (!this.enabled || !this.context || this.context.state !== "running" || document.hidden) return;
+    // Stage 1: delicate brittle stress-whitening tick right before rupture
+    this.playCrackImpulse(0, 4400 + Math.random() * 2200, 0.22, 0.018);
+  }
+
+  playShellThump(delaySec, peak) {
+    const ctx = this.context;
+    if (!ctx || ctx.state !== "running" || document.hidden) return;
+    const now = ctx.currentTime + delaySec;
+    const osc = ctx.createOscillator();
+    const env = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(195 + Math.random() * 45, now);
+    osc.frequency.exponentialRampToValueAtTime(82, now + 0.042);
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(peak, now + 0.004);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+    osc.connect(env);
+    env.connect(this.master);
+    osc.start(now);
+    osc.stop(now + 0.05);
+  }
+
   triggerCrack(count = 1) {
     if (!this.enabled || !this.context || this.context.state !== "running" || document.hidden) return;
+    // Stage 2: crisp multi-band snap + short low-mid shell resonance thump
+    this.playShellThump(0, Math.min(0.24, 0.12 + count * 0.03));
     const layers = Math.min(4, Math.max(1, count + 1));
     for (let i = 0; i < layers; i += 1) {
-      const delay = i * (0.018 + Math.random() * 0.022);
-      const freq = 2400 + Math.random() * 2800;
-      const peak = Math.max(0.18, 0.52 - i * 0.09);
-      const duration = 0.04 + Math.random() * 0.035;
+      const delay = i * (0.016 + Math.random() * 0.02);
+      const freq = 2500 + Math.random() * 3200;
+      const peak = Math.max(0.2, 0.56 - i * 0.09);
+      const duration = 0.036 + Math.random() * 0.032;
       this.playCrackImpulse(delay, freq, peak, duration);
     }
   }
@@ -163,10 +189,14 @@ export class SoundEngine {
     const intensity = Math.min(1, Math.max(0, pressure));
     if (this.mode === "crispy") {
       this.playSoftSquish(intensity, released);
-      if (pressed && Math.random() < 0.45 * (1 - this.mergedRatio * 0.5)) {
-        this.playCrackImpulse(0.01, 2800 + Math.random() * 2200, 0.16 * intensity, 0.032);
+      // Stage 3: granular shard-on-shard rustle while pressing/dragging cracked glaze
+      if (pressed && Math.random() < 0.6) {
+        this.playCrackImpulse(0.008, 3200 + Math.random() * 2400, 0.14 * intensity, 0.026);
+        if (Math.random() < 0.5) {
+          this.playCrackImpulse(0.045, 3800 + Math.random() * 2000, 0.1 * intensity, 0.022);
+        }
       }
-      this.nextPulse = now + 0.22;
+      this.nextPulse = now + 0.2;
     } else {
       this.playSoftSquish(intensity, released);
       this.nextPulse = now + 0.28;

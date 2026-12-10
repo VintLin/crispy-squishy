@@ -57,6 +57,7 @@ export class SquishyStage {
     this.onState = onState;
     this.soundFeedback = undefined;
     this.onCrack = undefined;
+    this.onMicroCreak = undefined;
     this.onMergedChange = undefined;
     this.disposed = false;
     this.environment = undefined;
@@ -91,7 +92,7 @@ export class SquishyStage {
 
     this.body = new SoftBody(this.spec, item.shape);
     this.body.setPlasticMode(mode === "crispy");
-    this.surface = createEmbeddedSurface(this.body.cage, 30);
+    this.surface = createEmbeddedSurface(this.body.cage, 34);
     this.geometry = this.makeGeometry();
     this.visibleProbe = surfacePoint(this.surface, STANDARD_PRESS.logicalPoint);
 
@@ -313,7 +314,7 @@ export class SquishyStage {
   rebuildBody() {
     const next = new SoftBody(this.spec, this.item.shape);
     next.setPlasticMode(this.mode === "crispy");
-    const surface = createEmbeddedSurface(next.cage, 30);
+    const surface = createEmbeddedSurface(next.cage, 34);
     const oldGeometry = this.geometry;
 
     this.pointerUp();
@@ -353,7 +354,8 @@ export class SquishyStage {
       this.surface,
       this.item.crispyShellColor ?? this.item.color,
       this.item.crispyDoughColor ?? "#d6f5ff",
-      this.item.crispyFractureColor
+      this.item.crispyFractureColor,
+      this.ensureEnvironment()
     );
     this.scene.add(this.crispyShell.group);
   }
@@ -613,6 +615,7 @@ export class SquishyStage {
     const dt = Number.isFinite(elapsedSeconds) ? Math.min(0.05, Math.max(0, elapsedSeconds)) : FIXED_DT;
     const moving = this.held || this.body.maxDisplacement() > 1e-5;
     let crackedCountThisFrame = 0;
+    let microCreakedThisFrame = false;
 
     if (!moving) {
       this.clock.pause();
@@ -649,6 +652,7 @@ export class SquishyStage {
             this.dragTangent
           );
           crackedCountThisFrame += res.newlyCrackedCount;
+          if (res.microCreaked) microCreakedThisFrame = true;
           this.onMergedChange?.(res.mergedRatio);
         }
       });
@@ -671,6 +675,8 @@ export class SquishyStage {
 
     if (crackedCountThisFrame > 0) {
       this.onCrack?.(crackedCountThisFrame);
+    } else if (microCreakedThisFrame) {
+      this.onMicroCreak?.();
     }
 
     const intensity = this.body.contact?.intensity ?? 0;
