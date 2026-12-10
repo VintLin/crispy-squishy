@@ -8,60 +8,151 @@ import "./styles.css";
 function ShapeGlyph({ id }) {
   if (id === "sugar-cube") {
     return (
-      <svg viewBox="0 0 64 44" aria-hidden="true" className="shape-thumbnail">
-        <rect x="14" y="8" width="36" height="28" rx="9" fill="#5ccae2" />
-        <rect x="19" y="12" width="16" height="7" rx="3.5" fill="#d8f7ff" opacity="0.72" />
-        <path d="M36 16 L41 24 L34 31" fill="none" stroke="#eefcff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <svg viewBox="0 0 64 48" aria-hidden="true" className="shape-thumbnail">
+        <defs>
+          <linearGradient id="g-cube-top" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#baf1fc" />
+            <stop offset="100%" stopColor="#7ad9ec" />
+          </linearGradient>
+          <linearGradient id="g-cube-left" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#65cce2" />
+            <stop offset="100%" stopColor="#41acc5" />
+          </linearGradient>
+          <linearGradient id="g-cube-right" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#47b3cc" />
+            <stop offset="100%" stopColor="#2e8fa8" />
+          </linearGradient>
+        </defs>
+        <ellipse cx="32" cy="42" rx="19" ry="4" fill="rgba(40,35,55,0.11)" />
+        {/* 3/4 isometric rounded cube */}
+        <path d="M13 17 Q32 7 51 17 Q53 18 52 20 L34 28 Q32 29 30 28 L12 20 Q11 18 13 17 Z" fill="url(#g-cube-top)" />
+        <path d="M12 19.5 L31 28.2 L31 41.5 Q31 42.5 29.5 42 L13.5 34.5 Q12 33.5 12 31.5 Z" fill="url(#g-cube-left)" />
+        <path d="M52 19.5 L31 28.2 L31 41.5 Q31 42.5 32.5 42 L50.5 34.5 Q52 33.5 52 31.5 Z" fill="url(#g-cube-right)" />
+        {/* Specular highlight + delicate crack accent */}
+        <path d="M21 15 Q31 11 40 15" fill="none" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" opacity="0.78" />
+        <path d="M31 28 L35 23 L41 21" fill="none" stroke="#eefcff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" opacity="0.9" />
       </svg>
     );
   }
   if (id === "berry-drop") {
     return (
-      <svg viewBox="0 0 64 44" aria-hidden="true" className="shape-thumbnail">
-        <path d="M32 4 C24 14 16 21 16 29 C16 36.5 23 41 32 41 C41 41 48 36.5 48 29 C48 21 40 14 32 4 Z" fill="#f27a96" />
-        <path d="M24 23 C22 28 24 33 28 34" fill="none" stroke="#ffe5ed" strokeWidth="3" strokeLinecap="round" />
-        <circle cx="38" cy="24" r="2.2" fill="#fff4f8" />
+      <svg viewBox="0 0 64 48" aria-hidden="true" className="shape-thumbnail">
+        <defs>
+          <radialGradient id="g-drop" cx="38%" cy="34%" r="68%">
+            <stop offset="0%" stopColor="#ffb7c9" />
+            <stop offset="48%" stopColor="#f27a96" />
+            <stop offset="100%" stopColor="#c94b6b" />
+          </radialGradient>
+        </defs>
+        <ellipse cx="32" cy="42.5" rx="15" ry="3.6" fill="rgba(40,35,55,0.12)" />
+        <path d="M32 5 C28 13 16 21 16 30.5 C16 38.5 23 42.5 32 42.5 C41 42.5 48 38.5 48 30.5 C48 21 36 13 32 5 Z" fill="url(#g-drop)" />
+        <path d="M24.5 23.5 C21.5 28.5 22.5 34 26.5 36.2" fill="none" stroke="#fff3f7" strokeWidth="3.2" strokeLinecap="round" opacity="0.82" />
+        <circle cx="27.5" cy="18.5" r="2" fill="#ffffff" opacity="0.75" />
       </svg>
     );
   }
   if (id === "cheese-wedge") {
     return (
-      <svg viewBox="0 0 64 44" aria-hidden="true" className="shape-thumbnail">
-        <path d="M10 34 L34 9 L54 22 L54 36 L10 36 Z" fill="#ef9e24" />
-        <path d="M10 23 L34 9 L54 22 L32 27 Z" fill="#ffdf7d" />
-        <circle cx="23" cy="30" r="3.4" fill="#c97b14" />
-        <circle cx="42" cy="31" r="4" fill="#c97b14" />
+      <svg viewBox="0 0 64 48" aria-hidden="true" className="shape-thumbnail">
+        <defs>
+          <linearGradient id="g-ch-top" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#ffec99" />
+            <stop offset="100%" stopColor="#f5c542" />
+          </linearGradient>
+          <linearGradient id="g-ch-front" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#f2aa24" />
+            <stop offset="100%" stopColor="#d48011" />
+          </linearGradient>
+        </defs>
+        <ellipse cx="34" cy="41.5" rx="22" ry="4" fill="rgba(40,35,55,0.11)" />
+        {/* Proper 3D isometric triangular wedge: top face + front vertical face */}
+        <path d="M9 24 L37 9 L55 21 L55 37 L9 39 Z" fill="url(#g-ch-front)" stroke="#c7750e" strokeWidth="0.6" strokeLinejoin="round" />
+        <path d="M9 24 L37 9 L55 21 L9 24 Z" fill="url(#g-ch-top)" />
+        {/* Crisp top-edge highlight along front ridge */}
+        <path d="M10.5 23.9 L53.5 21.1" fill="none" stroke="#fff5cc" strokeWidth="1.5" strokeLinecap="round" opacity="0.85" />
+        {/* Perspective-foreshortened hole on top face */}
+        <ellipse cx="35" cy="17.5" rx="4.6" ry="2.2" transform="rotate(-10 35 17.5)" fill="#d68b19" />
+        <ellipse cx="35.3" cy="17.9" rx="3.5" ry="1.4" transform="rotate(-10 35.3 17.9)" fill="#e8a42b" />
+        {/* 3D recessed holes on front face (dark upper shadow + lighter lower rim) */}
+        <circle cx="21.5" cy="31" r="4.2" fill="#ba6a0c" />
+        <circle cx="22.1" cy="31.7" r="3.4" fill="#d98718" />
+        <circle cx="38.5" cy="30" r="5" fill="#ba6a0c" />
+        <circle cx="39.2" cy="30.8" r="4.1" fill="#d98718" />
+        <circle cx="49" cy="27.5" r="2.4" fill="#ba6a0c" />
+        <circle cx="49.4" cy="27.9" r="1.9" fill="#d98718" />
       </svg>
     );
   }
   if (id === "caramel-pudding") {
     return (
-      <svg viewBox="0 0 64 44" aria-hidden="true" className="shape-thumbnail">
-        <path d="M13 36 L19 14 Q32 7 45 14 L51 36 Q32 42 13 36 Z" fill="#f5cc68" />
-        <path d="M18 16 Q32 7 46 16 Q42 22 36 19 Q31 23 26 19 Q21 22 18 16 Z" fill="#c76c27" />
-        <ellipse cx="29" cy="13" rx="6" ry="2.2" fill="#f9d89c" opacity="0.55" />
+      <svg viewBox="0 0 64 48" aria-hidden="true" className="shape-thumbnail">
+        <defs>
+          <linearGradient id="g-pud-body" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#fff0a8" />
+            <stop offset="60%" stopColor="#f5c95d" />
+            <stop offset="100%" stopColor="#dfa436" />
+          </linearGradient>
+          <linearGradient id="g-pud-top" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#d97a2b" />
+            <stop offset="100%" stopColor="#9e4914" />
+          </linearGradient>
+        </defs>
+        <ellipse cx="32" cy="41.5" rx="20" ry="4" fill="rgba(40,35,55,0.11)" />
+        {/* 3D tapered pudding body */}
+        <path d="M13 36.5 L18.5 16 Q32 10 45.5 16 L51 36.5 Q32 43.5 13 36.5 Z" fill="url(#g-pud-body)" />
+        {/* Glossy caramel dome cap with scalloped drips */}
+        <path d="M18.2 17.5 C19.5 10.5 44.5 10.5 45.8 17.5 C44 21.5 40 18.5 37.5 21.5 C34.5 24.2 31.5 19.5 28.5 22 C25.5 24 22.5 19.5 19.8 21 C18.5 20 18 19 18.2 17.5 Z" fill="url(#g-pud-top)" />
+        <ellipse cx="28.5" cy="14.5" rx="6.5" ry="2.2" fill="#ffe1b0" opacity="0.65" />
       </svg>
     );
   }
   if (id === "kitty-paw") {
     return (
-      <svg viewBox="0 0 64 44" aria-hidden="true" className="shape-thumbnail">
-        <ellipse cx="32" cy="29" rx="15" ry="11" fill="#f4b3c4" />
-        <circle cx="17" cy="17" r="5.5" fill="#f4b3c4" />
-        <circle cx="27" cy="11.5" r="5.5" fill="#f4b3c4" />
-        <circle cx="37" cy="11.5" r="5.5" fill="#f4b3c4" />
-        <circle cx="47" cy="17" r="5.5" fill="#f4b3c4" />
-        <ellipse cx="32" cy="30" rx="8.5" ry="6" fill="#ff8fab" opacity="0.7" />
+      <svg viewBox="0 0 64 48" aria-hidden="true" className="shape-thumbnail">
+        <defs>
+          <radialGradient id="g-paw-base" cx="42%" cy="32%" r="70%">
+            <stop offset="0%" stopColor="#ffdbe5" />
+            <stop offset="65%" stopColor="#f4acc0" />
+            <stop offset="100%" stopColor="#da7e98" />
+          </radialGradient>
+        </defs>
+        <ellipse cx="32" cy="42" rx="18" ry="3.8" fill="rgba(40,35,55,0.11)" />
+        {/* Four 3D rounded toes */}
+        <ellipse cx="16.5" cy="21" rx="5.6" ry="6.8" transform="rotate(-18 16.5 21)" fill="url(#g-paw-base)" />
+        <ellipse cx="26.5" cy="14" rx="5.8" ry="7.2" transform="rotate(-7 26.5 14)" fill="url(#g-paw-base)" />
+        <ellipse cx="37.5" cy="14" rx="5.8" ry="7.2" transform="rotate(7 37.5 14)" fill="url(#g-paw-base)" />
+        <ellipse cx="47.5" cy="21" rx="5.6" ry="6.8" transform="rotate(18 47.5 21)" fill="url(#g-paw-base)" />
+        {/* Plump main palm */}
+        <path d="M16 32 C16 23 24 20 32 20 C40 20 48 23 48 32 C48 39.5 41 42 32 42 C23 42 16 39.5 16 32 Z" fill="url(#g-paw-base)" />
+        {/* Soft inner toe cushions + palm cushion */}
+        <ellipse cx="16.8" cy="21.5" rx="3" ry="3.8" transform="rotate(-18 16.8 21.5)" fill="#ff85a6" opacity="0.72" />
+        <ellipse cx="26.6" cy="14.6" rx="3.1" ry="4" transform="rotate(-7 26.6 14.6)" fill="#ff85a6" opacity="0.72" />
+        <ellipse cx="37.4" cy="14.6" rx="3.1" ry="4" transform="rotate(7 37.4 14.6)" fill="#ff85a6" opacity="0.72" />
+        <ellipse cx="47.2" cy="21.5" rx="3" ry="3.8" transform="rotate(18 47.2 21.5)" fill="#ff85a6" opacity="0.72" />
+        <path d="M23.5 33.5 C23.5 28.5 27.5 26 32 26 C36.5 26 40.5 28.5 40.5 33.5 C40.5 37 36.8 38.2 32 37.4 C27.2 38.2 23.5 37 23.5 33.5 Z" fill="#ff85a6" opacity="0.78" />
+        <ellipse cx="29" cy="29.5" rx="3.5" ry="1.4" fill="#ffffff" opacity="0.55" />
       </svg>
     );
   }
   return (
-    <svg viewBox="0 0 64 44" aria-hidden="true" className="shape-thumbnail">
-      <ellipse cx="32" cy="24" rx="22" ry="15" fill="#9c7ef0" />
-      <ellipse cx="26" cy="17" rx="10" ry="4.5" fill="#ede4ff" opacity="0.55" />
-      <circle cx="25" cy="24" r="2" fill="#2e233b" />
-      <circle cx="39" cy="24" r="2" fill="#2e233b" />
-      <path d="M29 27 Q32 30.5 35 27" fill="none" stroke="#2e233b" strokeWidth="1.8" strokeLinecap="round" />
+    <svg viewBox="0 0 64 48" aria-hidden="true" className="shape-thumbnail">
+      <defs>
+        <radialGradient id="g-taro" cx="38%" cy="30%" r="68%">
+          <stop offset="0%" stopColor="#d6c8ff" />
+          <stop offset="52%" stopColor="#a388f0" />
+          <stop offset="100%" stopColor="#7758cc" />
+        </radialGradient>
+      </defs>
+      <ellipse cx="32" cy="41.5" rx="20" ry="4" fill="rgba(40,35,55,0.12)" />
+      <ellipse cx="32" cy="26.5" rx="22" ry="15.5" fill="url(#g-taro)" />
+      <ellipse cx="25" cy="18" rx="9" ry="3.8" transform="rotate(-12 25 18)" fill="#ffffff" opacity="0.5" />
+      <ellipse cx="20.5" cy="29.5" rx="3.2" ry="1.5" fill="#f79cb8" opacity="0.75" />
+      <ellipse cx="43.5" cy="29.5" rx="3.2" ry="1.5" fill="#f79cb8" opacity="0.75" />
+      <circle cx="25" cy="27" r="2.1" fill="#2e233b" />
+      <circle cx="39" cy="27" r="2.1" fill="#2e233b" />
+      <circle cx="24.3" cy="26.3" r="0.7" fill="#ffffff" />
+      <circle cx="38.3" cy="26.3" r="0.7" fill="#ffffff" />
+      <path d="M29.2 30 Q32 33 34.8 30" fill="none" stroke="#2e233b" strokeWidth="1.8" strokeLinecap="round" />
     </svg>
   );
 }
