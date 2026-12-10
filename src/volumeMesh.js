@@ -1,23 +1,23 @@
-import { compileSpec } from "./squishyCollection";
+import { compilePhysicsSpec } from "./catalog";
 
-export const CHEESE_POCKETS = [
-  { axis: 2, u: -0.57, v: 0.4, radius: 0.23, depth: 0.23 },
-  { axis: 2, u: 0.38, v: 0.24, radius: 0.26, depth: 0.25 },
-  { axis: 2, u: -0.18, v: -0.48, radius: 0.2, depth: 0.22 },
-  { axis: 2, u: 0.71, v: -0.5, radius: 0.13, depth: 0.15 },
-  { axis: 1, u: -0.36, v: 0.43, radius: 0.2, depth: 0.2 },
-  { axis: 1, u: 0.39, v: 0.65, radius: 0.17, depth: 0.19 },
-  { axis: 1, u: 0.1, v: -0.32, radius: 0.15, depth: 0.17 },
+const WEDGE_DIMPLES = [
+  { axis: 2, u: -0.55, v: 0.38, radius: 0.23, depth: 0.24 },
+  { axis: 2, u: 0.36, v: 0.22, radius: 0.25, depth: 0.25 },
+  { axis: 2, u: -0.16, v: -0.46, radius: 0.2, depth: 0.22 },
+  { axis: 2, u: 0.68, v: -0.48, radius: 0.14, depth: 0.16 },
+  { axis: 1, u: -0.34, v: 0.42, radius: 0.2, depth: 0.21 },
+  { axis: 1, u: 0.38, v: 0.62, radius: 0.17, depth: 0.19 },
+  { axis: 1, u: 0.08, v: -0.3, radius: 0.15, depth: 0.18 },
 ];
 
 const SHAPE_SCALE = {
-  mochi: [1, 1, 1],
-  cube: [0.82, 1.05, 0.93],
-  drop: [0.88, 1.25, 0.88],
-  cheese: [1.05, 0.68, 0.96],
+  "taro-puff": [1, 1, 1],
+  "sugar-cube": [0.84, 1.04, 0.92],
+  "berry-drop": [0.88, 1.24, 0.88],
+  "cheese-wedge": [1.06, 0.68, 0.96],
 };
 
-export const permutations = [
+const TET_PERMUTATIONS = [
   [0, 1, 2],
   [0, 2, 1],
   [1, 0, 2],
@@ -26,46 +26,46 @@ export const permutations = [
   [2, 1, 0],
 ];
 
-export function roundedPoint(x, y, z, r) {
+export function spherifiedPoint(x, y, z, r) {
   const px = x * Math.sqrt(1 - (y * y) / 2 - (z * z) / 2 + (y * y * z * z) / 3);
   const py = y * Math.sqrt(1 - (z * z) / 2 - (x * x) / 2 + (z * z * x * x) / 3);
   const pz = z * Math.sqrt(1 - (x * x) / 2 - (y * y) / 2 + (x * x * y * y) / 3);
   return [px * r[0], r[1] * (py + 1) + 0.04, pz * r[2]];
 }
 
-export function shapePoint(x, y, z, r, shape = "mochi") {
-  if (shape === "mochi") {
-    return roundedPoint(x, y, z, r);
+export function mapShapePoint(x, y, z, r, shape = "sugar-cube") {
+  if (shape === "taro-puff") {
+    return spherifiedPoint(x, y, z, r);
   }
 
-  const unit = roundedPoint(x, y, z, [1, 1, 1]);
+  const unit = spherifiedPoint(x, y, z, [1, 1, 1]);
   const sx = unit[0];
   const sy = unit[1] - 1.04;
   const sz = unit[2];
 
-  if (shape === "drop") {
+  if (shape === "berry-drop") {
     const taper = 1.12 - (0.7 * (sy + 1)) / 2;
     return [sx * r[0] * taper, (sy + 1) * r[1] + 0.04, sz * r[2] * taper];
   }
 
-  const round = shape === "cheese" ? 0.14 : 0.35;
+  const round = shape === "cheese-wedge" ? 0.14 : 0.35;
   const p = [
     (x * (1 - round) + sx * round) * r[0],
     (y * (1 - round) + sy * round + 1) * r[1] + 0.04,
     (z * (1 - round) + sz * round) * r[2],
   ];
 
-  if (shape === "cheese") {
+  if (shape === "cheese-wedge") {
     p[0] *= 0.18 + (0.82 * (z + 1)) / 2;
-    for (const pocket of CHEESE_POCKETS) {
+    for (const dimple of WEDGE_DIMPLES) {
       const u = x;
-      const v = pocket.axis === 1 ? z : y;
-      const dist = ((u - pocket.u) ** 2 + (v - pocket.v) ** 2) / pocket.radius ** 2;
-      p[pocket.axis] -=
-        pocket.depth *
-        r[pocket.axis] *
+      const v = dimple.axis === 1 ? z : y;
+      const dist = ((u - dimple.u) ** 2 + (v - dimple.v) ** 2) / dimple.radius ** 2;
+      p[dimple.axis] -=
+        dimple.depth *
+        r[dimple.axis] *
         Math.exp(-dist * 2) *
-        (((pocket.axis === 1 ? y : z) + 1) / 2) ** 4;
+        (((dimple.axis === 1 ? y : z) + 1) / 2) ** 4;
     }
   }
 
@@ -89,9 +89,9 @@ export function signedVolume(p, a, b, c, d) {
   return (bx * (cy * dz - cz * dy) + by * (cz * dx - cx * dz) + bz * (cx * dy - cy * dx)) / 6;
 }
 
-export function generateCage(spec, cells = 5, shape = "mochi") {
-  const scale = SHAPE_SCALE[shape] ?? SHAPE_SCALE.mochi;
-  const radii = compileSpec(spec).radii.map((v, a) => v * scale[a]);
+export function generateVolumeCage(spec, cells = 5, shape = "sugar-cube") {
+  const scale = SHAPE_SCALE[shape] ?? SHAPE_SCALE["sugar-cube"];
+  const radii = compilePhysicsSpec(spec).radii.map((v, a) => v * scale[a]);
   const n = cells + 1;
   const count = n ** 3;
   const rest = new Float64Array(count * 3);
@@ -105,7 +105,7 @@ export function generateCage(spec, cells = 5, shape = "mochi") {
         const i = id(x, y, z);
         const q = [(2 * x) / cells - 1, (2 * y) / cells - 1, (2 * z) / cells - 1];
         logical.set(q, i * 3);
-        rest.set(shapePoint(q[0], q[1], q[2], radii, shape), i * 3);
+        rest.set(mapShapePoint(q[0], q[1], q[2], radii, shape), i * 3);
       }
     }
   }
@@ -123,7 +123,7 @@ export function generateCage(spec, cells = 5, shape = "mochi") {
   for (let z = 0; z < cells; z += 1) {
     for (let y = 0; y < cells; y += 1) {
       for (let x = 0; x < cells; x += 1) {
-        for (const order of permutations) {
+        for (const order of TET_PERMUTATIONS) {
           const q = [x, y, z];
           const verts = [id(q[0], q[1], q[2])];
           for (const axis of order) {
@@ -175,13 +175,11 @@ export function generateCage(spec, cells = 5, shape = "mochi") {
   };
 }
 
-export function createSurface(cage, subdivisions = 30) {
+export function createEmbeddedSurface(cage, subdivisions = 30) {
   const faceGrids = [];
   const rest = [];
   const logical = [];
   const indices = [];
-  const nodes = [];
-  const weights = [];
   const map = new Map();
   const n = cage.cells + 1;
   const id = (p) => p[0] + n * (p[1] + n * p[2]);
@@ -193,20 +191,8 @@ export function createSurface(cage, subdivisions = 30) {
     if (found !== undefined) return found;
     const index = rest.length / 3;
     map.set(key, index);
-    rest.push(...shapePoint(q[0], q[1], q[2], cage.radii, cage.shape));
+    rest.push(...mapShapePoint(q[0], q[1], q[2], cage.radii, cage.shape));
     logical.push(...q);
-
-    const g = gridPoint(q);
-    const cell = g.map((v) => Math.min(cage.cells - 1, Math.floor(v)));
-    const f = g.map((v, i) => v - cell[i]);
-    const order = [0, 1, 2].sort((a, b) => f[b] - f[a]);
-    const path = [...cell];
-    nodes.push(id(path));
-    for (const axis of order) {
-      path[axis] += 1;
-      nodes.push(id(path));
-    }
-    weights.push(1 - f[order[0]], f[order[0]] - f[order[1]], f[order[1]] - f[order[2]], f[order[2]]);
     return index;
   }
 
@@ -301,8 +287,6 @@ export function createSurface(cage, subdivisions = 30) {
     rest: Float32Array.from(rest),
     logical: Float32Array.from(logical),
     indices: Uint16Array.from(indices),
-    nodes: Uint16Array.from(nodes),
-    weights: Float64Array.from(weights),
     deformationOffsets: Uint32Array.from(deformationOffsets),
     deformationNodes: Uint16Array.from(deformationNodes),
     deformationWeights: Float64Array.from(deformationWeights),
@@ -371,26 +355,4 @@ export function surfacePoint(surface, q) {
     return { nodes, weights: [x, y, z] };
   }
   return facePoint(surface, 1, 1, 0.2, 0.2);
-}
-
-export function samplePoint(positions, point) {
-  const result = [0, 0, 0];
-  for (let k = 0; k < point.nodes.length; k += 1) {
-    for (let a = 0; a < 3; a += 1) {
-      result[a] += positions[point.nodes[k] * 3 + a] * point.weights[k];
-    }
-  }
-  return result;
-}
-
-export function pointDepth(rest, positions, point, normal) {
-  const before = samplePoint(rest, point);
-  const after = samplePoint(positions, point);
-  const length = Math.hypot(normal[0], normal[1], normal[2]) || 1;
-  return (
-    ((before[0] - after[0]) * normal[0] +
-      (before[1] - after[1]) * normal[1] +
-      (before[2] - after[2]) * normal[2]) /
-    length
-  );
 }

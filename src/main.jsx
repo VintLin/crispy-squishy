@@ -1,46 +1,46 @@
 import { StrictMode, useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { SQUISHY_COLLECTION, SURFACE_EFFECTS } from "./squishyCollection";
-import { SquishySound } from "./squishySound";
-import { CrispyThreeSimulation } from "./threeCrispySquishy";
+import { FINISH_MODES, SQUISHY_CATALOG } from "./catalog";
+import { SoundEngine } from "./soundEngine";
+import { SquishyStage } from "./squishyStage";
 import "./styles.css";
 
-function ShapeThumbnail({ id }) {
-  if (id === "jelly") {
+function ShapeGlyph({ id }) {
+  if (id === "sugar-cube") {
     return (
-      <svg viewBox="0 0 80 52" aria-hidden="true" className="shape-thumbnail">
-        <path d="M10 18L25 9L69 13L69 36L53 45L10 40Z" fill="#96d5e4" />
-        <path d="M10 18L25 9L69 13L53 23Z" fill="#c9eef3" />
-        <path d="M53 23L69 13L69 36L53 45Z" fill="#ffffff" opacity="0.16" />
-        <path d="M28 18L31 25L38 27L31 29L28 36L26 29L19 27L26 25Z" fill="#fff" />
-        <circle cx="49" cy="17" r="2" fill="#fff" />
+      <svg viewBox="0 0 64 44" aria-hidden="true" className="shape-thumbnail">
+        <rect x="14" y="8" width="36" height="28" rx="9" fill="#5ccae2" />
+        <rect x="19" y="12" width="16" height="7" rx="3.5" fill="#d8f7ff" opacity="0.72" />
+        <path d="M36 16 L41 24 L34 31" fill="none" stroke="#eefcff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     );
   }
-  if (id === "drop") {
+  if (id === "berry-drop") {
     return (
-      <svg viewBox="0 0 80 52" aria-hidden="true" className="shape-thumbnail">
-        <path d="M40 4C36 14 17 25 18 35C19 53 61 53 62 35C63 25 44 14 40 4Z" fill="#92cde3" />
-        <path d="M31 26Q23 34 29 40" fill="none" stroke="#e9fcff" strokeWidth="4" strokeLinecap="round" />
-        <path d="M49 28L51 33L56 35L51 37L49 42L47 37L42 35L47 33Z" fill="#fff9ef" />
+      <svg viewBox="0 0 64 44" aria-hidden="true" className="shape-thumbnail">
+        <path d="M32 4 C24 14 16 21 16 29 C16 36.5 23 41 32 41 C41 41 48 36.5 48 29 C48 21 40 14 32 4 Z" fill="#f27a96" />
+        <path d="M24 23 C22 28 24 33 28 34" fill="none" stroke="#ffe5ed" strokeWidth="3" strokeLinecap="round" />
+        <circle cx="38" cy="24" r="2.2" fill="#fff4f8" />
       </svg>
     );
   }
-  if (id === "cheese") {
+  if (id === "cheese-wedge") {
     return (
-      <svg viewBox="0 0 80 52" aria-hidden="true" className="shape-thumbnail">
-        <path d="M10 25L42 9L69 24V43L10 43Z" fill="#e2a83b" />
-        <path d="M10 25L42 9L69 24Z" fill="#ffe087" />
-        <circle cx="24" cy="33" r="5" fill="#b7802c" />
-        <circle cx="51" cy="35" r="6" fill="#b7802c" />
-        <ellipse cx="41" cy="21" rx="5" ry="2.7" fill="#d79730" />
+      <svg viewBox="0 0 64 44" aria-hidden="true" className="shape-thumbnail">
+        <path d="M10 34 L34 9 L54 22 L54 36 L10 36 Z" fill="#ef9e24" />
+        <path d="M10 23 L34 9 L54 22 L32 27 Z" fill="#ffdf7d" />
+        <circle cx="23" cy="30" r="3.4" fill="#c97b14" />
+        <circle cx="42" cy="31" r="4" fill="#c97b14" />
       </svg>
     );
   }
   return (
-    <svg viewBox="0 0 80 52" aria-hidden="true" className="shape-thumbnail">
-      <ellipse cx="40" cy="29" rx="28" ry="18" fill="#b8a5ef" />
-      <ellipse cx="32" cy="21" rx="16" ry="7" fill="#d7c7ff" opacity="0.5" />
+    <svg viewBox="0 0 64 44" aria-hidden="true" className="shape-thumbnail">
+      <ellipse cx="32" cy="24" rx="22" ry="15" fill="#9c7ef0" />
+      <ellipse cx="26" cy="17" rx="10" ry="4.5" fill="#ede4ff" opacity="0.55" />
+      <circle cx="25" cy="24" r="2" fill="#2e233b" />
+      <circle cx="39" cy="24" r="2" fill="#2e233b" />
+      <path d="M29 27 Q32 30.5 35 27" fill="none" stroke="#2e233b" strokeWidth="1.8" strokeLinecap="round" />
     </svg>
   );
 }
@@ -64,8 +64,8 @@ function Icon({ name }) {
 }
 
 function App() {
-  const [itemId, setItemId] = useState(SQUISHY_COLLECTION[0].id);
-  const [effect, setEffect] = useState("crispy");
+  const [itemId, setItemId] = useState(SQUISHY_CATALOG[0].id);
+  const [mode, setMode] = useState("crispy");
   const [status, setStatus] = useState("idle");
   const [isDark, setIsDark] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -78,38 +78,41 @@ function App() {
   const isInteractingRef = useRef(false);
   const activePointerIdRef = useRef(null);
 
-  const selectedItem = SQUISHY_COLLECTION.find((item) => item.id === itemId) ?? SQUISHY_COLLECTION[0];
+  const selectedItem = SQUISHY_CATALOG.find((item) => item.id === itemId) ?? SQUISHY_CATALOG[0];
 
   useEffect(() => {
     soundEnabledRef.current = soundEnabled;
     if (!soundRef.current) return;
     if (!soundEnabled) {
       void soundRef.current.disable();
-      if (simulationRef.current) simulationRef.current.soundFeedback = undefined;
+      if (simulationRef.current) {
+        simulationRef.current.soundFeedback = undefined;
+        simulationRef.current.onCrack = undefined;
+      }
     }
   }, [soundEnabled]);
 
   const ensureSound = useCallback(async () => {
     if (!soundEnabledRef.current) return;
     if (!soundRef.current) {
-      soundRef.current = new SquishySound();
+      soundRef.current = new SoundEngine();
     }
     const sound = soundRef.current;
-    sound.mode = effect === "crispy" ? "crunchy" : "gel";
+    sound.setMode(mode);
     sound.resume();
     if (!sound.enabled) {
       const ready = await sound.enable();
       if (ready && simulationRef.current) {
-        simulationRef.current.soundFeedback = (shape, pressure) => sound.update(shape, pressure);
+        simulationRef.current.soundFeedback = (pressure) => sound.update(pressure);
         simulationRef.current.onCrack = (count) => sound.triggerCrack(count);
         simulationRef.current.onMergedChange = (ratio) => sound.setMergedRatio(ratio);
       }
     } else if (simulationRef.current && !simulationRef.current.soundFeedback) {
-      simulationRef.current.soundFeedback = (shape, pressure) => sound.update(shape, pressure);
+      simulationRef.current.soundFeedback = (pressure) => sound.update(pressure);
       simulationRef.current.onCrack = (count) => sound.triggerCrack(count);
       simulationRef.current.onMergedChange = (ratio) => sound.setMergedRatio(ratio);
     }
-  }, [effect]);
+  }, [mode]);
 
   const handlePointerDown = (event) => {
     if (event.button !== 0) return;
@@ -175,7 +178,7 @@ function App() {
     const stage = stageRef.current;
     if (!canvas || !stage) return undefined;
 
-    const simulation = new CrispyThreeSimulation(canvas, selectedItem, effect, setStatus);
+    const simulation = new SquishyStage(canvas, selectedItem, mode, setStatus);
     simulation.setTheme(isDark);
     simulationRef.current = simulation;
 
@@ -219,9 +222,9 @@ function App() {
   }, []);
 
   useEffect(() => {
-    simulationRef.current?.setItemAndEffect(selectedItem, effect);
-    void soundRef.current?.setMode(effect === "crispy" ? "crunchy" : "gel");
-  }, [selectedItem, effect]);
+    simulationRef.current?.setItemAndMode(selectedItem, mode);
+    soundRef.current?.setMode(mode);
+  }, [selectedItem, mode]);
 
   useEffect(() => {
     simulationRef.current?.setTheme(isDark);
@@ -235,7 +238,7 @@ function App() {
           className="stage-surface simulation-canvas"
           role="application"
           tabIndex="0"
-          aria-label={`${selectedItem.name} (${effect}) — hold or drag to squish`}
+          aria-label={`${selectedItem.name} (${mode}) — 按住或拖动捏捏`}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -245,9 +248,9 @@ function App() {
         />
       </section>
 
-      <nav className="options-bar" aria-label="Shapes and finishes">
-        <div className="shape-picker" role="group" aria-label="Pick a shape">
-          {SQUISHY_COLLECTION.map((item) => (
+      <nav className="options-bar" aria-label="造型与材质选择">
+        <div className="shape-picker" role="group" aria-label="选择造型">
+          {SQUISHY_CATALOG.map((item) => (
             <button
               className={`shape-option ${item.id === itemId ? "is-selected" : ""}`}
               type="button"
@@ -256,37 +259,37 @@ function App() {
               title={item.note}
               aria-pressed={item.id === itemId}
             >
-              <ShapeThumbnail id={item.id} />
+              <ShapeGlyph id={item.id} />
               <span className="shape-name">{item.name}</span>
             </button>
           ))}
         </div>
 
-        <div className="finish-picker" role="group" aria-label="Surface finish">
-          {SURFACE_EFFECTS.map((mode) => (
+        <div className="finish-picker" role="group" aria-label="选择材质形态">
+          {FINISH_MODES.map((entry) => (
             <button
-              key={mode.id}
+              key={entry.id}
               type="button"
-              className={`finish-option ${effect === mode.id ? "is-selected" : ""}`}
-              onClick={() => setEffect(mode.id)}
-              aria-pressed={effect === mode.id}
+              className={`finish-option ${mode === entry.id ? "is-selected" : ""}`}
+              onClick={() => setMode(entry.id)}
+              aria-pressed={mode === entry.id}
             >
-              {mode.label}
+              {entry.label}
             </button>
           ))}
         </div>
 
         <div className="option-actions">
-          <button className="icon-button" type="button" onClick={rotate} aria-label="Rotate view" title="Rotate">
+          <button className="icon-button" type="button" onClick={rotate} aria-label="旋转视角" title="旋转">
             <Icon name="rotate" />
           </button>
           <button
             className="icon-button"
             type="button"
             onClick={() => setIsDark((value) => !value)}
-            aria-label="Toggle theme"
+            aria-label="切换明暗主题"
             aria-pressed={isDark}
-            title="Theme"
+            title="主题"
           >
             <Icon name={isDark ? "sun" : "moon"} />
           </button>
@@ -294,21 +297,21 @@ function App() {
             className="icon-button"
             type="button"
             onClick={() => setSoundEnabled((value) => !value)}
-            aria-label="Toggle sound"
+            aria-label="切换音效"
             aria-pressed={soundEnabled}
-            title="Sound"
+            title="音效"
           >
             <Icon name={soundEnabled ? "volume" : "mute"} />
           </button>
-          <button className="icon-button" type="button" onClick={reset} aria-label="Reset shape" title="Reset">
+          <button className="icon-button" type="button" onClick={reset} aria-label="复原造型" title="复原">
             <Icon name="reset" />
           </button>
           <button
             className="icon-button"
             type="button"
             onClick={toggleFullscreen}
-            aria-label="Fullscreen"
-            title="Fullscreen"
+            aria-label="全屏显示"
+            title="全屏"
           >
             <Icon name="fullscreen" />
           </button>

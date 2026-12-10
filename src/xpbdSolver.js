@@ -1,15 +1,12 @@
-import { compileSpec } from "./squishyCollection";
-import { generateCage, shapePoint, signedVolume } from "./squishyLabCage";
+import { compilePhysicsSpec } from "./catalog";
+import { generateVolumeCage, mapShapePoint, signedVolume } from "./volumeMesh";
 
 export const FIXED_DT = 1 / 120;
 
-export const STANDARD_GESTURE = {
-  id: "material-press-v3",
+export const STANDARD_PRESS = {
   logicalPoint: [0.2, 1, 0.2],
   normal: [0, 1, 0],
   rampSeconds: 0.85,
-  holdSeconds: 2,
-  recoverySeconds: 5,
   maximumIntensity: 0.88,
   sustainStartSeconds: 1,
   sustainRampSeconds: 5,
@@ -18,37 +15,36 @@ export const STANDARD_GESTURE = {
 export function sustainedPressureAt(elapsedSeconds) {
   const t = Math.max(
     0,
-    Math.min(1, (elapsedSeconds - STANDARD_GESTURE.sustainStartSeconds) / STANDARD_GESTURE.sustainRampSeconds)
+    Math.min(1, (elapsedSeconds - STANDARD_PRESS.sustainStartSeconds) / STANDARD_PRESS.sustainRampSeconds)
   );
   return t * t * (3 - 2 * t);
 }
 
 export function pressureAt(elapsedSeconds, drag = 0) {
-  const t = Math.max(0, Math.min(1, elapsedSeconds / STANDARD_GESTURE.rampSeconds));
-  return Math.max(0, Math.min(1, (1 - (1 - t) ** 2) * STANDARD_GESTURE.maximumIntensity + drag));
+  const t = Math.max(0, Math.min(1, elapsedSeconds / STANDARD_PRESS.rampSeconds));
+  return Math.max(0, Math.min(1, (1 - (1 - t) ** 2) * STANDARD_PRESS.maximumIntensity + drag));
 }
 
-export function standardContact(cage, elapsedSeconds, holdSeconds = Infinity) {
-  if (elapsedSeconds < 0 || elapsedSeconds + 1e-10 >= holdSeconds) return null;
-  const q = STANDARD_GESTURE.logicalPoint;
+export function standardContact(cage, elapsedSeconds) {
+  const q = STANDARD_PRESS.logicalPoint;
   return {
-    point: shapePoint(q[0], q[1], q[2], cage.radii, cage.shape),
-    normal: STANDARD_GESTURE.normal,
+    point: mapShapePoint(q[0], q[1], q[2], cage.radii, cage.shape),
+    normal: STANDARD_PRESS.normal,
     intensity: pressureAt(elapsedSeconds),
     sustain: sustainedPressureAt(elapsedSeconds),
   };
 }
 
 export class SoftBody {
-  constructor(spec, shape = "mochi") {
+  constructor(spec, shape = "sugar-cube") {
     this.spec = spec;
-    this.config = compileSpec(spec);
-    this.cage = generateCage(spec, 5, shape);
+    this.config = compilePhysicsSpec(spec);
+    this.cage = generateVolumeCage(spec, 5, shape);
     this.positions = this.cage.rest.slice();
     this.previous = this.positions.slice();
     this.velocity = new Float64Array(this.positions.length);
-    this.memory = this.velocity.slice();
-    this.previousMemory = this.memory.slice();
+    this.memory = new Float64Array(this.positions.length);
+    this.previousMemory = new Float64Array(this.positions.length);
     this.plasticMemory = new Float64Array(this.positions.length);
     this.previousPlasticMemory = new Float64Array(this.positions.length);
     this.plasticMode = false;
@@ -66,7 +62,7 @@ export class SoftBody {
 
   setMaterial(spec) {
     this.spec = spec;
-    this.config = compileSpec(spec);
+    this.config = compilePhysicsSpec(spec);
   }
 
   setPlasticMode(enabled) {
@@ -130,7 +126,6 @@ export class SoftBody {
           this.plasticMemory[i] = Math.max(-0.72, Math.min(0.72, nextPlastic));
           this.memory[i] += (0.94 * disp - this.memory[i]) * plasticCreep;
         } else {
-          // Only the small elastic excess springs back; plastic dent stays permanently.
           this.memory[i] =
             this.plasticMemory[i] + (this.memory[i] - this.plasticMemory[i]) * plasticSpringDecay;
         }
@@ -159,7 +154,6 @@ export class SoftBody {
 
     const contact = this.contact;
     const contactSize = Math.min(...this.cage.radii);
-    const depthSize = contactSize;
 
     if (contact) {
       for (let i = 0; i < mass.length; i += 1) {
@@ -167,7 +161,8 @@ export class SoftBody {
         const dy = rest[i * 3 + 1] - contact.point[1];
         const dz = rest[i * 3 + 2] - contact.point[2];
         const d2 = dx * dx + dy * dy + dz * dz;
-        const radius = contactSize * (0.65 + 0.48 * Math.sqrt(contact.intensity)) * (1 + 0.22 * (contact.sustain ?? 0));
+        const radius =
+          contactSize * (0.65 + 0.48 * Math.sqrt(contact.intensity)) * (1 + 0.22 * (contact.sustain ?? 0));
         this.influence[i] = Math.exp((-2.5 * d2) / (radius * radius));
       }
     }
@@ -194,7 +189,7 @@ export class SoftBody {
         }
         if (contact && this.influence[i] > 0.012) {
           const w = this.influence[i];
-          const depth = depthSize * 0.65 * contact.intensity * w * (1 + 0.95 * (contact.sustain ?? 0));
+          const depth = contactSize * 0.65 * contact.intensity * w * (1 + 0.95 * (contact.sustain ?? 0));
           const along =
             (p[j] - rest[j]) * contact.normal[0] +
             (p[j + 1] - rest[j + 1]) * contact.normal[1] +
@@ -203,7 +198,6 @@ export class SoftBody {
           for (let a = 0; a < 3; a += 1) {
             p[j + a] += contact.normal[a] * correction;
           }
-          // Tangential kneading shear in plastic mode
           if (this.plasticMode && contact.tangent) {
             const shear = 0.045 * w * (0.4 + contact.intensity);
             p[j] += contact.tangent[0] * shear;

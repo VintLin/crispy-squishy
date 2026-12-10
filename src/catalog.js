@@ -1,65 +1,62 @@
-export const SQUISHY_COLLECTION = [
+export const SQUISHY_CATALOG = [
   {
-    id: "jelly",
-    shape: "cube",
-    name: "Jelly cube",
-    note: "Clear with glitter",
-    color: "#87cdda",
+    id: "sugar-cube",
+    shape: "sugar-cube",
+    name: "冰糖方块",
+    enName: "Sugar Cube",
+    note: "冰蓝糖衣脆壳，内芯冰沙浅蓝",
+    color: "#76cde0",
     crispyShellColor: "#54c5de",
     crispyDoughColor: "#d6f5ff",
     crispyFractureColor: "#eefcff",
-    face: false,
-    defaultEffect: "crispy",
+    hasFace: false,
   },
   {
-    id: "drop",
-    shape: "drop",
-    name: "Jelly Drop",
-    note: "A sparkling teardrop with a soft rounded tip",
-    color: "#92cde3",
+    id: "berry-drop",
+    shape: "berry-drop",
+    name: "莓果糖滴",
+    enName: "Berry Drop",
+    note: "草莓粉脆壳，内芯樱花奶昔",
+    color: "#f08ea6",
     crispyShellColor: "#f27895",
     crispyDoughColor: "#ffe3ec",
     crispyFractureColor: "#fff4f8",
-    face: false,
-    defaultEffect: "crispy",
+    hasFace: false,
   },
   {
-    id: "cheese",
-    shape: "cheese",
-    name: "Cheese",
-    note: "A cheese wedge with little holes",
-    color: "#f3be4d",
+    id: "cheese-wedge",
+    shape: "cheese-wedge",
+    name: "芝士脆角",
+    enName: "Cheese Wedge",
+    note: "焦糖金脆壳，带自然凹孔与奶油内芯",
+    color: "#f2bd4e",
     crispyShellColor: "#ee9d20",
     crispyDoughColor: "#ffef9e",
     crispyFractureColor: "#fff8d6",
-    face: false,
-    defaultEffect: "crispy",
+    hasFace: false,
   },
   {
-    id: "mochi",
-    shape: "mochi",
-    name: "Mochi",
-    note: "The original little cloud",
-    color: "#a996ee",
+    id: "taro-puff",
+    shape: "taro-puff",
+    name: "芋泥糯团",
+    enName: "Taro Puff",
+    note: "香芋紫糖衣，软糯奶白内芯",
+    color: "#a792ed",
     crispyShellColor: "#9576ef",
     crispyDoughColor: "#f1e6ff",
     crispyFractureColor: "#faf6ff",
-    face: true,
-    defaultEffect: "crispy",
+    hasFace: true,
   },
 ];
 
-export const SURFACE_EFFECTS = [
-  { id: "crispy", label: "Crispy 脆皮" },
-  { id: "glitter", label: "✦ Glitter" },
-  { id: "clear", label: "Clear ✦" },
+export const FINISH_MODES = [
+  { id: "crispy", label: "脆壳", enLabel: "Crispy" },
+  { id: "sparkle", label: "细闪", enLabel: "Sparkle" },
+  { id: "glass", label: "透亮", enLabel: "Glass" },
 ];
 
-export const DEFAULT_SPEC = {
-  version: 1,
-  archetype: "mochi",
+export const DEFAULT_PHYSICS_SPEC = {
   proportions: { width: 1.18, height: 0.88, depth: 1.08 },
-  color: "#87cdda",
   finish: "matte",
   softness: 0.84,
   compressibility: 0.78,
@@ -67,7 +64,7 @@ export const DEFAULT_SPEC = {
   damping: 0.88,
 };
 
-export function compileSpec(spec) {
+export function compilePhysicsSpec(spec) {
   const p = spec.proportions;
   const normalize = Math.cbrt(p.width * p.height * p.depth);
   return {

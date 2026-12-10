@@ -1,16 +1,14 @@
-# Crispy Squishy context
+# Crispy Squishy Context
 
-## Product shape
+## Product Shape
 
-This is a small static web experiment for a crispy squishy simulator. The public route is `/crispy-squishy/` so it can be hosted beside LifeCount under `vintlin.com`.
+Crispy Squishy is a browser-native 3D tactile simulator hosted at `/crispy-squishy/` on `vintlin.com`.
 
-## Interaction contract
+- **4 Shapes**: `Sugar Cube` (冰糖方块), `Berry Drop` (莓果糖滴), `Cheese Wedge` (芝士脆角), `Taro Puff` (芋泥糯团).
+- **3 Finish Modes**: `Crispy` (脆壳 — thick 3D Voronoi glaze shell + plastic inner dough + 3D tumbling chips), `Sparkle` (细闪), and `Glass` (透亮).
 
-- Pressing or dragging the main object enters `pressing`.
-- Moving far enough from the center reaches `cracked`, which shows crack lines, particles and a short sound.
-- Releasing enters `released` and returns to `idle` after the squishy settles.
-- The keyboard uses Space or Enter for the same press/release flow.
+## Architecture & Boundaries
 
-## Local boundaries
-
-The current direction uses Three.js for the 3D renderer and a project-specific low-resolution PBD solver for the shell and dough. It does not upload interaction data or depend on a backend.
+- **Zero External Media**: All 3D geometry, surface details, clay bump textures, and audio (crispy cracks & soft knead) are procedurally generated at runtime in the browser.
+- **Physics**: Low-resolution tetrahedral XPBD volumetric cage (`src/volumeMesh.js`, `src/xpbdSolver.js`) driving an embedded high-resolution surface mesh and a tightly bound 3D extruded Voronoi shell (`src/crispyShell.js`).
+- **License**: MIT (`LICENSE`), with open-source attributions documented in `THIRD_PARTY_NOTICES.md`.

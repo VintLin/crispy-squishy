@@ -1,46 +1,75 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { DEFAULT_PHYSICS_SPEC, compilePhysicsSpec } from "./catalog";
 import { CrispyShell } from "./crispyShell";
-import { DEFAULT_SPEC, compileSpec } from "./squishyCollection";
-import { createSurface, embedSurface, surfacePoint } from "./squishyLabCage";
-import { Decorations, loadDetails } from "./squishyLabDecorations";
+import { SurfaceFX } from "./surfaceFX";
+import { createEmbeddedSurface, embedSurface, surfacePoint } from "./volumeMesh";
 import {
   FIXED_DT,
   FixedClock,
-  STANDARD_GESTURE,
+  STANDARD_PRESS,
   SoftBody,
   pressureAt,
   standardContact,
   sustainedPressureAt,
-} from "./squishyLabSolver";
+} from "./xpbdSolver";
 
-export class CrispyThreeSimulation {
-  constructor(canvas, item, effect = "crispy", onState = () => {}) {
+function createMinimalGlassPlinthTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = 1024;
+  const ctx = canvas.getContext("2d");
+
+  // Restrained studio-white frosted circle with subtle concentric reference rings
+  const grad = ctx.createRadialGradient(512, 512, 40, 512, 512, 500);
+  grad.addColorStop(0, "#ffffff");
+  grad.addColorStop(0.72, "#f4f6fa");
+  grad.addColorStop(1, "#e8edf5");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 1024, 1024);
+
+  ctx.strokeStyle = "rgba(120, 134, 160, 0.16)";
+  ctx.lineWidth = 2;
+  for (const r of [160, 290, 410, 492]) {
+    ctx.beginPath();
+    ctx.arc(512, 512, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = "rgba(120, 134, 160, 0.1)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(512, 24);
+  ctx.lineTo(512, 1000);
+  ctx.moveTo(24, 512);
+  ctx.lineTo(1000, 512);
+  ctx.stroke();
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+export class SquishyStage {
+  constructor(canvas, item, mode = "crispy", onState = () => {}) {
     this.canvas = canvas;
     this.onState = onState;
     this.soundFeedback = undefined;
     this.onCrack = undefined;
     this.onMergedChange = undefined;
     this.disposed = false;
-    this.needsRender = true;
     this.environment = undefined;
     this.clayBumpTexture = undefined;
-    this.detailLibrary = undefined;
-    this.decorations = undefined;
+    this.surfaceFX = undefined;
     this.crispyShell = undefined;
     this.clock = new FixedClock();
     this.raycaster = new THREE.Raycaster();
     this.angle = 0.38;
     this.isDark = false;
     this.item = item;
+    this.mode = mode;
 
-    this.spec = { ...DEFAULT_SPEC, color: item.color };
-    this.appearance = {
-      shape: item.shape,
-      face: item.face,
-      effect,
-    };
-
+    this.spec = { ...DEFAULT_PHYSICS_SPEC, color: item.color };
     this.held = false;
     this.keyboard = false;
     this.pressStart = 0;
@@ -57,11 +86,11 @@ export class CrispyThreeSimulation {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 40);
 
-    this.body = new SoftBody(this.spec, this.appearance.shape);
-    this.body.setPlasticMode(effect === "crispy");
-    this.surface = createSurface(this.body.cage, 30);
+    this.body = new SoftBody(this.spec, item.shape);
+    this.body.setPlasticMode(mode === "crispy");
+    this.surface = createEmbeddedSurface(this.body.cage, 30);
     this.geometry = this.makeGeometry();
-    this.visibleProbe = surfacePoint(this.surface, STANDARD_GESTURE.logicalPoint);
+    this.visibleProbe = surfacePoint(this.surface, STANDARD_PRESS.logicalPoint);
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -81,7 +110,7 @@ export class CrispyThreeSimulation {
       this.geometry,
       new THREE.MeshPhysicalMaterial({
         color: this.spec.color,
-        roughness: compileSpec(this.spec).roughness,
+        roughness: compilePhysicsSpec(this.spec).roughness,
         metalness: 0,
       })
     );
@@ -91,17 +120,10 @@ export class CrispyThreeSimulation {
 
     this.addLightsAndFloor();
     this.rebuildCrispyShell();
+    this.rebuildSurfaceFX();
     this.updateMaterial();
     this.updateCamera();
     this.refreshSurface(0);
-
-    void loadDetails()
-      .then((assets) => {
-        if (this.disposed) return;
-        this.detailLibrary = assets;
-        this.rebuildDecorations();
-      })
-      .catch(() => {});
   }
 
   addLightsAndFloor() {
@@ -155,38 +177,15 @@ export class CrispyThreeSimulation {
     this.contactShadow.position.y = 0.012;
     this.scene.add(this.contactShadow);
 
-    const tile = document.createElement("canvas");
-    tile.width = 1024;
-    tile.height = 1024;
-    const tc = tile.getContext("2d");
-    tc.fillStyle = "#fff3df";
-    tc.fillRect(0, 0, 1024, 1024);
-    const confetti = ["#e4d8f8", "#cde6d8", "#f7cdd1", "#f6dda1"];
-    for (let i = 0; i < 70; i += 1) {
-      const x = (i * 283 + 91) % 1024;
-      const y = (i * 419 + 173) % 1024;
-      tc.fillStyle = confetti[i % 4];
-      tc.beginPath();
-      tc.ellipse(x, y, 9 + (i % 11), 6 + (i % 7), i * 0.7, 0, Math.PI * 2);
-      tc.fill();
-    }
-    tc.strokeStyle = "#d9c7ec";
-    tc.lineWidth = 9;
-    tc.beginPath();
-    tc.arc(512, 512, 486, 0, Math.PI * 2);
-    tc.stroke();
-    const trayTexture = new THREE.CanvasTexture(tile);
-    trayTexture.colorSpace = THREE.SRGBColorSpace;
-
-    this.clearFloor = new THREE.Mesh(
-      new THREE.CircleGeometry(3.1, 64),
-      new THREE.MeshStandardMaterial({ map: trayTexture, roughness: 1 })
+    this.glassPlinth = new THREE.Mesh(
+      new THREE.CircleGeometry(3.0, 64),
+      new THREE.MeshStandardMaterial({ map: createMinimalGlassPlinthTexture(), roughness: 0.92 })
     );
-    this.clearFloor.rotation.x = -Math.PI / 2;
-    this.clearFloor.position.y = 0.018;
-    this.clearFloor.visible = false;
-    this.clearFloor.receiveShadow = true;
-    this.scene.add(this.clearFloor);
+    this.glassPlinth.rotation.x = -Math.PI / 2;
+    this.glassPlinth.position.y = 0.018;
+    this.glassPlinth.visible = false;
+    this.glassPlinth.receiveShadow = true;
+    this.scene.add(this.glassPlinth);
 
     this.halo = new THREE.Mesh(
       new THREE.RingGeometry(0.18, 0.19, 48, 1, Math.PI * 0.15, Math.PI * 1.7),
@@ -235,7 +234,7 @@ export class CrispyThreeSimulation {
     let seed = 7919;
     for (let i = 0; i < img.data.length; i += 4) {
       seed = (seed * 1664525 + 1013904223) >>> 0;
-      const v = 105 + ((seed >>> 24) * 0.45);
+      const v = 105 + (seed >>> 24) * 0.45;
       img.data[i] = v;
       img.data[i + 1] = v;
       img.data[i + 2] = v;
@@ -258,7 +257,6 @@ export class CrispyThreeSimulation {
     );
     this.camera.lookAt(0, targetY, 0);
     this.camera.updateMatrixWorld();
-    this.needsRender = true;
   }
 
   resize(width, height) {
@@ -273,33 +271,28 @@ export class CrispyThreeSimulation {
     this.isDark = isDark;
     this.shadowFloor.material.opacity = isDark ? 0.28 : 0.1;
     this.contactShadow.material.opacity = isDark ? 0.45 : 1;
-    this.needsRender = true;
   }
 
-  setItemAndEffect(item, effect) {
-    const shapeChanged = this.appearance.shape !== item.shape;
-    const effectChanged = this.appearance.effect !== effect;
-    const decorChanged = shapeChanged || this.appearance.face !== item.face || effectChanged;
+  setItemAndMode(item, mode) {
+    const shapeChanged = this.item.shape !== item.shape;
+    const modeChanged = this.mode !== mode;
+    const fxChanged = shapeChanged || this.item.hasFace !== item.hasFace || modeChanged;
 
     this.item = item;
+    this.mode = mode;
     this.spec = { ...this.spec, color: item.color };
-    this.appearance = {
-      shape: item.shape,
-      face: item.face,
-      effect,
-    };
 
     if (shapeChanged) {
       this.rebuildBody();
     } else {
       this.body.setMaterial(this.spec);
-      this.body.setPlasticMode(effect === "crispy");
-      if (effectChanged) {
+      this.body.setPlasticMode(mode === "crispy");
+      if (modeChanged) {
         this.body.reset();
         this.rebuildCrispyShell();
       }
-      if (decorChanged) {
-        this.rebuildDecorations();
+      if (fxChanged) {
+        this.rebuildSurfaceFX();
       }
     }
     this.updateMaterial();
@@ -307,9 +300,9 @@ export class CrispyThreeSimulation {
   }
 
   rebuildBody() {
-    const next = new SoftBody(this.spec, this.appearance.shape);
-    next.setPlasticMode(this.appearance.effect === "crispy");
-    const surface = createSurface(next.cage, 30);
+    const next = new SoftBody(this.spec, this.item.shape);
+    next.setPlasticMode(this.mode === "crispy");
+    const surface = createEmbeddedSurface(next.cage, 30);
     const oldGeometry = this.geometry;
 
     this.pointerUp();
@@ -319,10 +312,10 @@ export class CrispyThreeSimulation {
     this.mesh.geometry = this.geometry;
     oldGeometry.dispose();
     this.clock.pause();
-    this.visibleProbe = surfacePoint(this.surface, STANDARD_GESTURE.logicalPoint);
+    this.visibleProbe = surfacePoint(this.surface, STANDARD_PRESS.logicalPoint);
     this.updateCamera();
     this.rebuildCrispyShell();
-    this.rebuildDecorations();
+    this.rebuildSurfaceFX();
   }
 
   rebuildCrispyShell() {
@@ -331,9 +324,7 @@ export class CrispyThreeSimulation {
       this.crispyShell.dispose();
       this.crispyShell = undefined;
     }
-    if (this.appearance.effect !== "crispy") {
-      return;
-    }
+    if (this.mode !== "crispy") return;
     this.crispyShell = new CrispyShell(
       this.surface,
       this.item.crispyShellColor ?? this.item.color,
@@ -343,19 +334,19 @@ export class CrispyThreeSimulation {
     this.scene.add(this.crispyShell.group);
   }
 
-  rebuildDecorations() {
-    this.needsRender = true;
-    if (this.decorations) {
-      this.scene.remove(this.decorations.group);
-      this.decorations.dispose();
-      this.decorations = undefined;
+  rebuildSurfaceFX() {
+    if (this.surfaceFX) {
+      this.scene.remove(this.surfaceFX.group);
+      this.surfaceFX.dispose();
+      this.surfaceFX = undefined;
     }
-    if (!this.detailLibrary) return;
-    // In crispy mode, hide inner face/cheese decorations so they don't clip through the thick outer shell
-    if (this.appearance.effect === "crispy") return;
-    this.decorations = new Decorations(this.surface, this.appearance, this.detailLibrary);
-    this.scene.add(this.decorations.group);
-    this.decorations.update(
+    if (this.mode === "crispy") return;
+    this.surfaceFX = new SurfaceFX(this.surface, {
+      hasFace: this.item.hasFace,
+      mode: this.mode,
+    });
+    this.scene.add(this.surfaceFX.group);
+    this.surfaceFX.update(
       this.geometry.getAttribute("position").array,
       this.geometry.getAttribute("normal").array
     );
@@ -363,12 +354,11 @@ export class CrispyThreeSimulation {
 
   updateMaterial() {
     const m = this.mesh.material;
-    const crispy = this.appearance.effect === "crispy";
-    const clear = this.appearance.effect === "clear";
-    const glitter = this.appearance.effect === "glitter";
+    const crispy = this.mode === "crispy";
+    const glass = this.mode === "glass";
+    const sparkle = this.mode === "sparkle";
 
     if (crispy) {
-      // Avoid dark self-shadowing from the outer shell onto inner dough + warm subsurface lift
       this.mesh.receiveShadow = false;
       m.color.set("#ffffff");
       m.vertexColors = true;
@@ -390,28 +380,27 @@ export class CrispyThreeSimulation {
       m.emissiveIntensity = 0;
       m.bumpMap = null;
       m.color.set(this.spec.color);
-      m.roughness = clear ? 0.09 : glitter ? 0.4 : compileSpec(this.spec).roughness;
-      m.transmission = clear ? 0.91 : 0;
+      m.roughness = glass ? 0.09 : sparkle ? 0.4 : compilePhysicsSpec(this.spec).roughness;
+      m.transmission = glass ? 0.91 : 0;
       m.ior = 1.38;
       m.thickness = 0.9;
       m.attenuationColor.set(this.spec.color);
-      m.attenuationDistance = clear ? 2.8 : Infinity;
-      m.clearcoat = clear ? 1 : glitter ? 0.35 : 0;
+      m.attenuationDistance = glass ? 2.8 : Infinity;
+      m.clearcoat = glass ? 1 : sparkle ? 0.35 : 0;
       m.clearcoatRoughness = 0.12;
-      m.envMapIntensity = clear ? 1.1 : 0.25;
-      if (clear && !this.environment) {
+      m.envMapIntensity = glass ? 1.1 : 0.25;
+      if (glass && !this.environment) {
         const generator = new THREE.PMREMGenerator(this.renderer);
         const room = new RoomEnvironment();
         this.environment = generator.fromScene(room, 0.04);
         room.dispose();
         generator.dispose();
       }
-      m.envMap = clear ? this.environment.texture : null;
+      m.envMap = glass ? this.environment.texture : null;
     }
 
     m.needsUpdate = true;
-    this.clearFloor.visible = clear;
-    this.needsRender = true;
+    this.glassPlinth.visible = glass;
   }
 
   rotate() {
@@ -548,12 +537,10 @@ export class CrispyThreeSimulation {
     this.body.setContact(null);
     this.halo.visible = false;
     this.haloEmbedding = null;
-    this.needsRender = true;
     this.onState("released");
   }
 
   refreshSurface(dt = 1 / 60) {
-    this.needsRender = true;
     const posAttr = this.geometry.getAttribute("position");
     embedSurface(this.body.cage, this.body.positions, this.surface, posAttr.array);
     posAttr.needsUpdate = true;
@@ -568,7 +555,7 @@ export class CrispyThreeSimulation {
       colorAttr.needsUpdate = true;
     }
 
-    this.decorations?.update(posAttr.array, normArr);
+    this.surfaceFX?.update(posAttr.array, normArr);
   }
 
   update(elapsedSeconds) {
@@ -632,7 +619,7 @@ export class CrispyThreeSimulation {
 
     const intensity = this.body.contact?.intensity ?? 0;
     this.pointer.pressure = intensity;
-    this.soundFeedback?.(this.appearance.shape, intensity);
+    this.soundFeedback?.(intensity);
 
     if (this.haloEmbedding) {
       const world = new THREE.Vector3();
@@ -653,7 +640,6 @@ export class CrispyThreeSimulation {
     }
 
     this.renderer.render(this.scene, this.camera);
-    this.needsRender = false;
 
     if (!this.held && this.body.maxDisplacement() < 0.009) {
       this.onState("idle");
@@ -664,16 +650,16 @@ export class CrispyThreeSimulation {
     this.disposed = true;
     this.crispyShell?.dispose();
     this.clayBumpTexture?.dispose();
-    this.decorations?.dispose();
+    this.surfaceFX?.dispose();
     this.environment?.dispose();
     this.shadowFloor.geometry.dispose();
     this.shadowFloor.material.dispose();
     this.contactShadow.geometry.dispose();
     this.contactShadow.material.map?.dispose();
     this.contactShadow.material.dispose();
-    this.clearFloor.geometry.dispose();
-    this.clearFloor.material.map?.dispose();
-    this.clearFloor.material.dispose();
+    this.glassPlinth.geometry.dispose();
+    this.glassPlinth.material.map?.dispose();
+    this.glassPlinth.material.dispose();
     this.halo.geometry.dispose();
     this.halo.material.dispose();
     this.geometry.dispose();
