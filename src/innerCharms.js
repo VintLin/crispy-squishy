@@ -9,48 +9,50 @@ function seededRandom(seedStart) {
   };
 }
 
-function buildMiniDuckGroup() {
+function buildMiniDuckGroup(envMap) {
   const duck = new THREE.Group();
 
   const yellowMat = new THREE.MeshPhysicalMaterial({
     color: "#ffd43b",
-    roughness: 0.24,
-    metalness: 0,
-    clearcoat: 0.75,
-    clearcoatRoughness: 0.16,
+    roughness: 0.16,
+    metalness: 0.02,
+    clearcoat: 0.9,
+    clearcoatRoughness: 0.1,
+    envMap: envMap ?? null,
+    envMapIntensity: 1.3,
   });
   const orangeMat = new THREE.MeshPhysicalMaterial({
     color: "#ff7b29",
-    roughness: 0.28,
+    roughness: 0.2,
     metalness: 0,
-    clearcoat: 0.65,
+    clearcoat: 0.8,
+    envMap: envMap ?? null,
+    envMapIntensity: 1.2,
   });
   const eyeMat = new THREE.MeshPhysicalMaterial({
-    color: "#221d2b",
-    roughness: 0.12,
+    color: "#1e1928",
+    roughness: 0.08,
     metalness: 0,
     clearcoat: 1,
+    envMap: envMap ?? null,
+    envMapIntensity: 1.5,
   });
   const highlightMat = new THREE.MeshBasicMaterial({ color: "#ffffff" });
 
-  // Plump body
   const body = new THREE.Mesh(new THREE.SphereGeometry(0.24, 24, 18), yellowMat);
   body.scale.set(1.02, 0.82, 1.24);
   body.position.set(0, -0.06, -0.02);
   duck.add(body);
 
-  // Round head
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.185, 24, 18), yellowMat);
   head.position.set(0, 0.17, 0.1);
   duck.add(head);
 
-  // Perky tail
   const tail = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.18, 14), yellowMat);
   tail.rotation.x = -Math.PI * 0.34;
   tail.position.set(0, 0.03, -0.28);
   duck.add(tail);
 
-  // Little wings
   for (const side of [-1, 1]) {
     const wing = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), yellowMat);
     wing.scale.set(0.45, 0.72, 1.25);
@@ -59,13 +61,11 @@ function buildMiniDuckGroup() {
     duck.add(wing);
   }
 
-  // Cute flattened beak
   const beak = new THREE.Mesh(new THREE.SphereGeometry(0.085, 18, 12), orangeMat);
   beak.scale.set(1.15, 0.52, 1.32);
   beak.position.set(0, 0.145, 0.285);
   duck.add(beak);
 
-  // Glossy eyes + tiny highlights
   for (const side of [-1, 1]) {
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 10), eyeMat);
     eye.position.set(side * 0.082, 0.215, 0.242);
@@ -83,13 +83,13 @@ function buildMiniDuckGroup() {
 }
 
 export class InnerCharms {
-  constructor(cage, type = "none") {
+  constructor(cage, type = "none", envMap = null) {
     this.cage = cage;
     this.type = type;
+    this.envMap = envMap;
     this.group = new THREE.Group();
     this.beadsMesh = undefined;
-    this.beadBindings = [];
-    this.beadScales = [];
+    this.beads = [];
     this.duck = undefined;
     this.duckMaterials = [];
     this.duckFrame = undefined;
@@ -107,19 +107,27 @@ export class InnerCharms {
   }
 
   buildBeads() {
-    const count = 22;
+    const count = 24;
     const rand = seededRandom(8842);
-    const palette = ["#ff8fab", "#ffd166", "#72efdd", "#c8b6ff", "#fff8f0", "#ffadad", "#90e0ef"];
+    // Luminous pearl & crystal candy palette that stays clean and vibrant through colored jelly
+    const palette = ["#ff7ea5", "#ffd15c", "#5be9dc", "#c4adff", "#fff9f2", "#ff9e80", "#70d6ff"];
     const minRadius = Math.min(...this.cage.radii);
-    const baseBeadRadius = Math.max(0.068, Math.min(0.115, minRadius * 0.14));
+    this.baseBeadRadius = Math.max(0.072, Math.min(0.112, minRadius * 0.145));
 
-    const geo = new THREE.SphereGeometry(baseBeadRadius, 18, 14);
+    const geo = new THREE.SphereGeometry(this.baseBeadRadius, 24, 18);
     const mat = new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
-      roughness: 0.16,
-      metalness: 0.04,
-      clearcoat: 0.9,
-      clearcoatRoughness: 0.1,
+      emissive: new THREE.Color("#ffffff"),
+      emissiveIntensity: 0.08,
+      roughness: 0.07,
+      metalness: 0.08,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.05,
+      iridescence: 0.92,
+      iridescenceIOR: 1.38,
+      iridescenceThicknessRange: [140, 420],
+      envMap: this.envMap,
+      envMapIntensity: 1.75,
     });
 
     this.beadsMesh = new THREE.InstancedMesh(geo, mat, count);
@@ -129,17 +137,16 @@ export class InnerCharms {
     const color = new THREE.Color();
 
     for (let i = 0; i < count; i += 1) {
-      // Pick interior logical points with minimum separation so beads never overlap
       let q = [0, 0, 0];
-      for (let attempt = 0; attempt < 24; attempt += 1) {
+      for (let attempt = 0; attempt < 28; attempt += 1) {
         const cand = [
-          (rand() * 2 - 1) * 0.62,
-          (rand() * 2 - 1) * 0.54,
-          (rand() * 2 - 1) * 0.62,
+          (rand() * 2 - 1) * 0.64,
+          (rand() * 2 - 1) * 0.56,
+          (rand() * 2 - 1) * 0.64,
         ];
         if (Math.hypot(cand[0], cand[1], cand[2]) > 0.78) continue;
         const tooClose = placed.some(
-          (p) => Math.hypot(p[0] - cand[0], p[1] - cand[1], p[2] - cand[2]) < 0.28
+          (p) => Math.hypot(p[0] - cand[0], p[1] - cand[1], p[2] - cand[2]) < 0.27
         );
         if (!tooClose) {
           q = cand;
@@ -148,8 +155,17 @@ export class InnerCharms {
         q = cand;
       }
       placed.push(q);
-      this.beadBindings.push(cagePoint(this.cage, q));
-      this.beadScales.push(0.76 + rand() * 0.48);
+      const scale = 0.78 + rand() * 0.44;
+      const worldPos = sampleCagePoint(this.cage.rest, cagePoint(this.cage, q));
+
+      this.beads.push({
+        q: [...q],
+        homeQ: [...q],
+        pos: [...worldPos],
+        vel: [0, 0, 0],
+        scale,
+        radius: this.baseBeadRadius * scale,
+      });
 
       color.set(palette[i % palette.length]);
       this.beadsMesh.setColorAt(i, color);
@@ -162,7 +178,7 @@ export class InnerCharms {
   }
 
   buildDuck() {
-    const built = buildMiniDuckGroup();
+    const built = buildMiniDuckGroup(this.envMap);
     this.duck = built.root;
     this.duckMaterials = built.materials;
 
@@ -170,7 +186,6 @@ export class InnerCharms {
     this.duckScale = Math.max(0.75, Math.min(1.55, minRadius * 1.48));
     this.duck.scale.setScalar(this.duckScale);
 
-    // 4 volumetric cage anchor points to track live translation + local tilt/rotation
     const cy = -0.05;
     this.duckFrame = {
       center: cagePoint(this.cage, [0, cy, 0]),
@@ -182,13 +197,176 @@ export class InnerCharms {
     this.group.add(this.duck);
   }
 
-  update(positions) {
-    if (this.beadsMesh) {
-      for (let i = 0; i < this.beadBindings.length; i += 1) {
-        const pos = sampleCagePoint(positions, this.beadBindings[i]);
-        this.dummy.position.set(pos[0], pos[1], pos[2]);
+  reset() {
+    for (const bead of this.beads) {
+      bead.q[0] = bead.homeQ[0];
+      bead.q[1] = bead.homeQ[1];
+      bead.q[2] = bead.homeQ[2];
+      bead.vel[0] = 0;
+      bead.vel[1] = 0;
+      bead.vel[2] = 0;
+    }
+  }
+
+  clampLogical(q, radius) {
+    const r = this.cage.radii;
+    const mx = Math.max(0.25, 0.84 - radius / Math.max(0.25, r[0]));
+    const my = Math.max(0.25, 0.82 - radius / Math.max(0.25, r[1]));
+    const mz = Math.max(0.25, 0.84 - radius / Math.max(0.25, r[2]));
+    q[0] = Math.max(-mx, Math.min(mx, q[0]));
+    q[1] = Math.max(-my, Math.min(my, q[1]));
+    q[2] = Math.max(-mz, Math.min(mz, q[2]));
+
+    // Keep beads inside rounded silhouettes (taro-puff, berry-drop, caramel-pudding)
+    if (
+      this.cage.shape === "taro-puff" ||
+      this.cage.shape === "berry-drop" ||
+      this.cage.shape === "caramel-pudding"
+    ) {
+      const len = Math.hypot(q[0] / mx, q[1] / my, q[2] / mz);
+      if (len > 1) {
+        q[0] /= len;
+        q[1] /= len;
+        q[2] /= len;
+      }
+    }
+  }
+
+  update(positions, dt = 1 / 60, contactInfo = null) {
+    if (this.beadsMesh && this.beads.length > 0) {
+      const stepDt = Math.min(0.033, Math.max(0.001, dt));
+      const invR = [
+        1 / Math.max(0.3, this.cage.radii[0]),
+        1 / Math.max(0.3, this.cage.radii[1]),
+        1 / Math.max(0.3, this.cage.radii[2]),
+      ];
+
+      // 1. Evaluate current world positions from live deformed volumetric cage
+      for (const bead of this.beads) {
+        const w = sampleCagePoint(positions, cagePoint(this.cage, bead.q));
+        bead.pos[0] = w[0];
+        bead.pos[1] = w[1];
+        bead.pos[2] = w[2];
+      }
+
+      // 2. Finger-to-bead collision: physically push & scatter beads away from the finger!
+      if (contactInfo && contactInfo.active && contactInfo.world && contactInfo.intensity > 0.05) {
+        const n = contactInfo.normal;
+        const depthOffset = 0.14 + 0.34 * contactInfo.intensity;
+        const fx = contactInfo.world[0] - n[0] * depthOffset;
+        const fy = contactInfo.world[1] - n[1] * depthOffset;
+        const fz = contactInfo.world[2] - n[2] * depthOffset;
+        const fingerRadius = 0.44 + 0.22 * contactInfo.intensity;
+        const tangent = contactInfo.tangent ?? [0, 0, 0];
+
+        for (const bead of this.beads) {
+          const dx = bead.pos[0] - fx;
+          const dy = bead.pos[1] - fy;
+          const dz = bead.pos[2] - fz;
+          const dist = Math.hypot(dx, dy, dz);
+          const minD = fingerRadius + bead.radius;
+          if (dist < minD) {
+            const overlap = minD - dist;
+            let nx = dist > 1e-4 ? dx / dist : 1;
+            let ny = dist > 1e-4 ? dy / dist : 0;
+            let nz = dist > 1e-4 ? dz / dist : 0;
+            // Bias slightly sideways so beads squirt outward around the fingertip
+            nx += tangent[0] * 0.4;
+            ny += tangent[1] * 0.25;
+            nz += tangent[2] * 0.4;
+            const nLen = Math.hypot(nx, ny, nz) || 1;
+            nx /= nLen;
+            ny /= nLen;
+            nz /= nLen;
+
+            const push = overlap * 0.72;
+            bead.pos[0] += nx * push;
+            bead.pos[1] += ny * push;
+            bead.pos[2] += nz * push;
+
+            const kick = Math.min(2.8, overlap * 9.5);
+            bead.vel[0] += nx * kick + tangent[0] * 0.8;
+            bead.vel[1] += ny * kick + tangent[1] * 0.5;
+            bead.vel[2] += nz * kick + tangent[2] * 0.8;
+          }
+        }
+      }
+
+      // 3. Integrate viscous gel velocity
+      const drag = Math.exp(-5.2 * stepDt);
+      for (const bead of this.beads) {
+        bead.vel[0] *= drag;
+        bead.vel[1] *= drag;
+        bead.vel[2] *= drag;
+        bead.pos[0] += bead.vel[0] * stepDt;
+        bead.pos[1] += bead.vel[1] * stepDt;
+        bead.pos[2] += bead.vel[2] * stepDt;
+      }
+
+      // 4. Rigid sphere-to-sphere collision solver (3 iterations so beads bump & push neighbors!)
+      const count = this.beads.length;
+      for (let iter = 0; iter < 3; iter += 1) {
+        for (let i = 0; i < count; i += 1) {
+          const a = this.beads[i];
+          for (let j = i + 1; j < count; j += 1) {
+            const b = this.beads[j];
+            const dx = b.pos[0] - a.pos[0];
+            const dy = b.pos[1] - a.pos[1];
+            const dz = b.pos[2] - a.pos[2];
+            const dist = Math.hypot(dx, dy, dz);
+            const minDist = a.radius + b.radius + 0.006;
+            if (dist < minDist) {
+              const overlap = (minDist - dist) * 0.5;
+              const nx = dist > 1e-4 ? dx / dist : 1;
+              const ny = dist > 1e-4 ? dy / dist : 0;
+              const nz = dist > 1e-4 ? dz / dist : 0;
+
+              a.pos[0] -= nx * overlap;
+              a.pos[1] -= ny * overlap;
+              a.pos[2] -= nz * overlap;
+              b.pos[0] += nx * overlap;
+              b.pos[1] += ny * overlap;
+              b.pos[2] += nz * overlap;
+
+              // Transfer momentum on first iteration
+              if (iter === 0) {
+                const rvx = b.vel[0] - a.vel[0];
+                const rvy = b.vel[1] - a.vel[1];
+                const rvz = b.vel[2] - a.vel[2];
+                const vn = rvx * nx + rvy * ny + rvz * nz;
+                if (vn < 0) {
+                  const imp = -0.65 * vn;
+                  a.vel[0] -= imp * nx;
+                  a.vel[1] -= imp * ny;
+                  a.vel[2] -= imp * nz;
+                  b.vel[0] += imp * nx;
+                  b.vel[1] += imp * ny;
+                  b.vel[2] += imp * nz;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // 5. Map world delta back into logical cage space + enforce soft-body containment
+      for (let i = 0; i < count; i += 1) {
+        const bead = this.beads[i];
+        const prevWorld = sampleCagePoint(positions, cagePoint(this.cage, bead.q));
+        bead.q[0] += (bead.pos[0] - prevWorld[0]) * invR[0];
+        bead.q[1] += (bead.pos[1] - prevWorld[1]) * invR[1];
+        bead.q[2] += (bead.pos[2] - prevWorld[2]) * invR[2];
+        this.clampLogical(bead.q, bead.radius);
+
+        // Final render position guaranteed 100% inside the live deformed soft body!
+        const finalPos = sampleCagePoint(positions, cagePoint(this.cage, bead.q));
+        bead.pos[0] = finalPos[0];
+        bead.pos[1] = finalPos[1];
+        bead.pos[2] = finalPos[2];
+
+        this.dummy.position.set(finalPos[0], finalPos[1], finalPos[2]);
         this.dummy.rotation.set(0, 0, 0);
-        this.dummy.scale.setScalar(this.beadScales[i]);
+        this.dummy.scale.setScalar(bead.scale);
         this.dummy.updateMatrix();
         this.beadsMesh.setMatrixAt(i, this.dummy.matrix);
       }
@@ -203,7 +381,6 @@ export class InnerCharms {
 
       this.duck.position.set(c[0], c[1], c[2]);
 
-      // Orthonormalize local cage frame for smooth natural tilt without distorting rigid plastic toy
       this.basisX.set(r[0] - c[0], r[1] - c[1], r[2] - c[2]).normalize();
       this.basisY.set(u[0] - c[0], u[1] - c[1], u[2] - c[2]).normalize();
       this.basisZ.crossVectors(this.basisX, this.basisY).normalize();

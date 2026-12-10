@@ -337,9 +337,9 @@ export class SquishyStage {
       this.innerCharms = undefined;
     }
     if (this.inclusion === "none") return;
-    this.innerCharms = new InnerCharms(this.body.cage, this.inclusion);
+    this.innerCharms = new InnerCharms(this.body.cage, this.inclusion, this.ensureEnvironment());
     this.scene.add(this.innerCharms.group);
-    this.innerCharms.update(this.body.positions);
+    this.innerCharms.update(this.body.positions, 0, null);
   }
 
   rebuildCrispyShell() {
@@ -448,6 +448,7 @@ export class SquishyStage {
     this.pointerUp();
     this.body.reset();
     this.crispyShell?.reset();
+    this.innerCharms?.reset();
     this.clock.pause();
     this.refreshSurface(0);
     this.onState("idle");
@@ -575,6 +576,20 @@ export class SquishyStage {
     this.onState("released");
   }
 
+  getBeadContactInfo() {
+    if (!this.held || !this.body.contact) return null;
+    const world = this.lastHitWorld
+      ? [this.lastHitWorld.x, this.lastHitWorld.y, this.lastHitWorld.z]
+      : this.body.contact.point;
+    return {
+      active: true,
+      world,
+      normal: this.body.contact.normal,
+      intensity: this.body.contact.intensity,
+      tangent: this.dragTangent,
+    };
+  }
+
   refreshSurface(dt = 1 / 60) {
     const posAttr = this.geometry.getAttribute("position");
     embedSurface(this.body.cage, this.body.positions, this.surface, posAttr.array);
@@ -590,7 +605,7 @@ export class SquishyStage {
       colorAttr.needsUpdate = true;
     }
 
-    this.innerCharms?.update(this.body.positions);
+    this.innerCharms?.update(this.body.positions, dt, this.getBeadContactInfo());
     this.surfaceFX?.update(posAttr.array, normArr);
   }
 
@@ -640,13 +655,18 @@ export class SquishyStage {
       this.refreshSurface(dt);
     }
 
-    if (!moving && this.crispyShell) {
-      this.crispyShell.update(
-        this.geometry.getAttribute("position").array,
-        this.geometry.getAttribute("normal").array,
-        null,
-        dt
-      );
+    if (!moving) {
+      if (this.crispyShell) {
+        this.crispyShell.update(
+          this.geometry.getAttribute("position").array,
+          this.geometry.getAttribute("normal").array,
+          null,
+          dt
+        );
+      }
+      if (this.innerCharms) {
+        this.innerCharms.update(this.body.positions, dt, null);
+      }
     }
 
     if (crackedCountThisFrame > 0) {
