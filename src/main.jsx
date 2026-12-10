@@ -166,6 +166,8 @@ function Icon({ name }) {
     fullscreen: "M8 3H3v5m13-5h5v5M8 21H3v-5m13 5h5v-5",
     reset: "M4 10a8 8 0 1 1 2 7M4 4v6h6",
     rotate: "M19 9c-1-3-13-3-14 0s12 6 14 2M16 7l3 2-3 3M5 15v2c0 4 14 4 14 0v-2",
+    github:
+      "M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21",
   };
 
   return (
@@ -444,6 +446,16 @@ function App() {
           >
             <Icon name="fullscreen" />
           </button>
+          <a
+            className="icon-button"
+            href="https://github.com/VintLin/crispy-squishy"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="访问 GitHub 仓库"
+            title="GitHub"
+          >
+            <Icon name="github" />
+          </a>
         </div>
       </nav>
     </main>

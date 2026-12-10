@@ -190,6 +190,8 @@ button:focus-visible,
   border: 1px solid var(--line);
   border-radius: 50%;
   background: var(--button-bg);
+  color: inherit;
+  text-decoration: none;
   cursor: pointer;
   transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
 }
