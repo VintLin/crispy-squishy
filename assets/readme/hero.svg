@@ -1,71 +1,152 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" width="960" height="320">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 340" width="960" height="340" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">Crispy Squishy: 3D Browser PBD Simulator</title>
+  <desc id="svg-desc">Browser-native 3D crispy-shell squishy simulator combining Three.js shell rendering with a custom PBD physics solver.</desc>
   <defs>
-    <style>
-      .t { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", -apple-system, sans-serif; }
-      .mono { font-family: "DM Mono", "SFMono-Regular", Menlo, Monaco, Consolas, monospace; }
-      .pill-txt { font-size: 11.5px; font-weight: 700; fill: #FFFFFF; letter-spacing: 0.4px; }
-      .hero-title { font-size: 34px; font-weight: 800; font-style: italic; fill: #0F172A; }
-      .hero-sub { font-size: 15px; font-weight: 500; fill: #475569; }
-      .chip { font-size: 12px; font-weight: 700; }
-      .st { font-size: 11.5px; font-weight: 700; fill: #0F172A; }
-      .sub { font-size: 10.5px; font-weight: 500; fill: #64748B; }
-      .icon { stroke: #1E293B; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-    </style>
+    <pattern id="dot-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="0.85" fill="var(--grid-dot)" />
+    </pattern>
+    <filter id="tactile-shadow" x="-6%" y="-6%" width="112%" height="118%">
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#09090B" flood-opacity="0.05" />
+    </filter>
+    <marker id="arrow-neutral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--connector)" />
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--blue-stroke)" />
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--amber-stroke)" />
+    </marker>
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--emerald-stroke)" />
+    </marker>
+    <marker id="arrow-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--rose-stroke)" />
+    </marker>
+    <marker id="arrow-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--violet-stroke)" />
+    </marker>
   </defs>
+  <style>
+    :root {
+      --canvas: #FFFFFF; --canvas-border: rgba(9, 9, 11, 0.09);
+      --surface: #FFFFFF; --surface-subtle: #F4F4F2; --surface-muted: #ECECE8;
+      --grid-dot: rgba(24, 24, 27, 0.075); --bevel-top: rgba(255, 255, 255, 0.65);
+      --ink: #09090B; --body: #5C5C66; --muted: #71717A; --subtle: #A1A1AA;
+      --marker: #FFD43B; --marker-ink: #09090B;
+      --border: rgba(9, 9, 11, 0.09); --border-strong: rgba(9, 9, 11, 0.17); --connector: #5C5C66;
+      --hl-hi: #232327; --hl-edge: #A4A4AC; --hl-mid: #C3C3C9; --hl-lo: #E0E0E4; --hl-plate: #FFFFFF;
+      --blue-fill: #EFF6FF; --blue-strong: #DBEAFE; --blue-stroke: #60A5FA; --blue-solid: #2563EB; --blue-text: #1D4ED8;
+      --amber-fill: #FFFBEB; --amber-strong: #FEF3C7; --amber-stroke: #F59E0B; --amber-solid: #D97706; --amber-text: #B45309;
+      --emerald-fill: #ECFDF5; --emerald-strong: #D1FAE5; --emerald-stroke: #34D399; --emerald-solid: #059669; --emerald-text: #047857;
+      --rose-fill: #FFF1F2; --rose-strong: #FFE4E6; --rose-stroke: #FB7185; --rose-solid: #E11D48; --rose-text: #BE123C;
+      --violet-fill: #F5F3FF; --violet-strong: #EDE9FE; --violet-stroke: #A78BFA; --violet-solid: #7C3AED; --violet-text: #6D28D9;
+      --on-solid: #FFFFFF;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --canvas: #050505; --canvas-border: rgba(255, 255, 255, 0.09);
+        --surface: #1B1B20; --surface-subtle: #232329; --surface-muted: #2A2A32;
+        --grid-dot: rgba(255, 255, 255, 0.08); --bevel-top: rgba(255, 255, 255, 0.07);
+        --ink: #F4F4F5; --body: #B4B4BC; --muted: #82828C; --subtle: #52525B;
+        --marker: #FFD43B; --marker-ink: #18181B;
+        --border: rgba(255, 255, 255, 0.12); --border-strong: rgba(255, 255, 255, 0.22); --connector: #A1A1AA;
+        --hl-hi: #D8DEE9; --hl-edge: #737782; --hl-mid: #50535C; --hl-lo: #383A42; --hl-plate: #1B1B20;
+        --blue-fill: rgba(96, 165, 250, 0.16); --blue-strong: rgba(96, 165, 250, 0.24); --blue-stroke: #60A5FA; --blue-solid: #3B82F6; --blue-text: #93C5FD;
+        --amber-fill: rgba(251, 146, 60, 0.16); --amber-strong: rgba(251, 146, 60, 0.24); --amber-stroke: #FB923C; --amber-solid: #F97316; --amber-text: #FDBA74;
+        --emerald-fill: rgba(52, 211, 153, 0.15); --emerald-strong: rgba(52, 211, 153, 0.23); --emerald-stroke: #34D399; --emerald-solid: #10B981; --emerald-text: #6EE7B7;
+        --rose-fill: rgba(251, 113, 133, 0.16); --rose-strong: rgba(251, 113, 133, 0.24); --rose-stroke: #FB7185; --rose-solid: #F43F5E; --rose-text: #FDA4AF;
+        --violet-fill: rgba(167, 139, 250, 0.16); --violet-strong: rgba(167, 139, 250, 0.24); --violet-stroke: #A78BFA; --violet-solid: #8B5CF6; --violet-text: #C4B5FD;
+      }
+    }
+    svg[data-theme="dark"] {
+      --canvas: #050505; --canvas-border: rgba(255, 255, 255, 0.09);
+      --surface: #1B1B20; --surface-subtle: #232329; --surface-muted: #2A2A32;
+      --grid-dot: rgba(255, 255, 255, 0.08); --bevel-top: rgba(255, 255, 255, 0.07);
+      --ink: #F4F4F5; --body: #B4B4BC; --muted: #82828C; --subtle: #52525B;
+      --marker: #FFD43B; --marker-ink: #18181B;
+      --border: rgba(255, 255, 255, 0.12); --border-strong: rgba(255, 255, 255, 0.22); --connector: #A1A1AA;
+      --hl-hi: #D8DEE9; --hl-edge: #737782; --hl-mid: #50535C; --hl-lo: #383A42; --hl-plate: #1B1B20;
+      --blue-fill: rgba(96, 165, 250, 0.16); --blue-strong: rgba(96, 165, 250, 0.24); --blue-stroke: #60A5FA; --blue-solid: #3B82F6; --blue-text: #93C5FD;
+      --amber-fill: rgba(251, 146, 60, 0.16); --amber-strong: rgba(251, 146, 60, 0.24); --amber-stroke: #FB923C; --amber-solid: #F97316; --amber-text: #FDBA74;
+      --emerald-fill: rgba(52, 211, 153, 0.15); --emerald-strong: rgba(52, 211, 153, 0.23); --emerald-stroke: #34D399; --emerald-solid: #10B981; --emerald-text: #6EE7B7;
+      --rose-fill: rgba(251, 113, 133, 0.16); --rose-strong: rgba(251, 113, 133, 0.24); --rose-stroke: #FB7185; --rose-solid: #F43F5E; --rose-text: #FDA4AF;
+      --violet-fill: rgba(167, 139, 250, 0.16); --violet-strong: rgba(167, 139, 250, 0.24); --violet-stroke: #A78BFA; --violet-solid: #8B5CF6; --violet-text: #C4B5FD;
+    }
+    svg, text { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; font-synthesis: none; }
+    text { font-family: "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; font-weight: 400; }
+    .t-display { font-size: 24px; font-weight: 500; letter-spacing: -0.02em; fill: var(--ink); }
+    .t-title { font-size: 17px; font-weight: 500; letter-spacing: -0.01em; fill: var(--ink); }
+    .t-heading { font-size: 14px; font-weight: 500; letter-spacing: -0.01em; fill: var(--ink); }
+    .t-body { font-size: 13px; font-weight: 400; fill: var(--body); }
+    .t-sub { font-size: 12.5px; font-weight: 400; fill: var(--muted); }
+    .t-pill { font-size: 12.5px; font-weight: 500; fill: var(--on-solid); }
+    .t-tag { font-size: 11px; font-weight: 500; letter-spacing: 0.01em; fill: var(--body); }
+    .t-mono { font-family: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace; font-size: 12.5px; font-weight: 400; letter-spacing: 0.02em; fill: var(--muted); }
+    .t-mono-ink { font-family: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace; font-size: 12.5px; font-weight: 400; letter-spacing: 0.02em; fill: var(--ink); }
+    .t-mono-tag { font-family: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace; font-size: 11px; font-weight: 400; letter-spacing: 0.02em; fill: var(--muted); }
+    .t-mono-lg { font-family: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 400; fill: var(--ink); }
+    .t-marker { font-size: 13px; font-weight: 400; fill: var(--marker-ink); }
+    /* 1:1 vintlin.com .ds-marker two-pass hand-drawn highlighter stroke */
+    .ds-marker-path { fill: none; stroke: var(--marker); }
+    .c-ink { fill: var(--ink); } .c-body { fill: var(--body); } .c-muted { fill: var(--muted); }
+    .c-blue { fill: var(--blue-text); } .c-amber { fill: var(--amber-text); } .c-emerald { fill: var(--emerald-text); } .c-rose { fill: var(--rose-text); } .c-violet { fill: var(--violet-text); }
+    .card { fill: var(--surface); stroke: var(--border-strong); stroke-width: 1; filter: url(#tactile-shadow); }
+    .card-subtle { fill: var(--surface-subtle); stroke: var(--border); stroke-width: 1; }
+    .conn { fill: none; stroke: var(--connector); stroke-width: 1.15; stroke-linecap: round; stroke-linejoin: round; }
+    .conn-dash { fill: none; stroke: var(--connector); stroke-width: 1.15; stroke-dasharray: 5 4; stroke-linecap: round; stroke-linejoin: round; }
+    .chevron { fill: none; stroke: var(--connector); stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
+    .hl-hi { fill: none; stroke: var(--hl-hi); stroke-width: 1.15; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+    .hl-edge { fill: none; stroke: var(--hl-edge); stroke-width: 0.9; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+    .hl-mid { fill: none; stroke: var(--hl-mid); stroke-width: 0.9; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+    .hl-lo { fill: none; stroke: var(--hl-lo); stroke-width: 0.9; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+    .hl-plate { fill: var(--hl-plate); stroke: var(--hl-edge); stroke-width: 0.9; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+    /* 1:1 @lucasmarkes/hairline 3D isometric classes */
+    .hl-sil { fill: var(--hl-plate); stroke: var(--hl-edge); stroke-width: 0.9; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+    .hl-hi-plate { fill: var(--hl-plate); stroke: var(--hl-hi); stroke-width: 0.9; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+    .hl-lo-plate { fill: var(--hl-plate); stroke: var(--hl-lo); stroke-width: 0.9; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+    .hl-crease { fill: none; stroke: var(--hl-mid); stroke-width: 0.9; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+    .hl-edge-line { fill: none; stroke: var(--hl-edge); stroke-width: 0.9; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+    .hl-hi-line { fill: none; stroke: var(--hl-hi); stroke-width: 0.9; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+    .hl-lo-line { fill: none; stroke: var(--hl-lo); stroke-width: 0.9; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+  </style>
+  <rect x="0.5" y="0.5" width="959" height="339" rx="14" fill="var(--canvas)" stroke="var(--canvas-border)" stroke-width="1" />
+  <rect x="1" y="1" width="958" height="338" rx="13.5" fill="url(#dot-grid)" />
+  <g>
+    <rect x="48" y="48" width="242" height="26" rx="13" fill="var(--rose-fill)" stroke="none" />
+    <text x="169" y="65" text-anchor="middle" class="t-mono-tag c-rose">THREE.JS · CUSTOM PBD PHYSICS</text>
 
-  <rect x="0.5" y="0.5" width="959" height="319" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="48" y="114" class="t-display">Crispy Squishy</text>
+    <text x="48" y="144" class="t-body">Browser-native 3D crispy-shell squishy simulator.</text>
 
-  <g transform="translate(48, 42)">
-    <rect x="0" y="0" width="166" height="24" rx="12" fill="#EA580C"/>
-    <text x="83" y="16" text-anchor="middle" class="mono pill-txt">THREE.JS · PBD PHYSICS</text>
+    <rect x="48" y="176" width="92" height="30" rx="15" fill="var(--amber-fill)" stroke="none" />
+    <text x="94" y="195" text-anchor="middle" class="t-tag c-amber">Three.js</text>
+    <rect x="150" y="176" width="106" height="30" rx="15" fill="var(--blue-fill)" stroke="none" />
+    <text x="203" y="195" text-anchor="middle" class="t-tag c-blue">PBD Solver</text>
+    <rect x="266" y="176" width="92" height="30" rx="15" fill="var(--rose-fill)" stroke="none" />
+    <text x="312" y="195" text-anchor="middle" class="t-tag c-rose">5 States</text>
 
-    <text x="0" y="70" class="t hero-title">Crispy Squishy</text>
-    <text x="0" y="106" class="t hero-sub">运行在浏览器内的三维脆皮捏捏交互模拟器，</text>
-    <text x="0" y="130" class="t hero-sub">结合 Three.js 壳体渲染与自定义低分辨率 PBD 物理引擎。</text>
-
-    <rect x="0"   y="156" width="114" height="30" rx="8" fill="#FFF7ED" stroke="#EA580C" stroke-width="1.4"/>
-    <text x="57"  y="176" text-anchor="middle" class="t chip" style="fill:#9A3412;">三维脆壳断裂</text>
-
-    <rect x="126" y="156" width="118" height="30" rx="8" fill="#EFF6FF" stroke="#3B82F6" stroke-width="1.4"/>
-    <text x="185" y="176" text-anchor="middle" class="t chip" style="fill:#1E40AF;">实时揉捏融合</text>
-
-    <rect x="256" y="156" width="116" height="30" rx="8" fill="#F0FDF4" stroke="#16A34A" stroke-width="1.4"/>
-    <text x="314" y="176" text-anchor="middle" class="t chip" style="fill:#166534;">纯前端无依赖</text>
-
-    <rect x="0" y="202" width="372" height="38" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.4"/>
-    <text x="16" y="226" class="mono" style="font-size:12px;font-weight:600;fill:#0F172A;">http://127.0.0.1:4174/crispy-squishy/</text>
+    <g transform="translate(48, 238)">
+      <rect x="0" y="0" width="340" height="44" rx="12" class="card" />
+      <text x="20" y="27" class="t-mono">$</text>
+      <text x="38" y="27" class="t-mono-ink">npm install &amp;&amp; npm run dev</text>
+    </g>
   </g>
 
-  <!-- Right Column: 5-Stage Physics State Machine -->
-  <g transform="translate(524, 38)">
-    <rect width="388" height="244" rx="12" fill="#F8FAFC" stroke="#1E293B" stroke-width="1.6"/>
-    <text x="20" y="28" class="mono sub">INTERACTION STATE MACHINE</text>
-
-    <rect x="20"  y="48" width="106" height="58" rx="8" fill="#FFF7ED" stroke="#EA580C" stroke-width="1.5"/>
-    <text x="73"  y="72" text-anchor="middle" class="mono st" style="fill:#9A3412;">1. intact</text>
-    <text x="73"  y="90" text-anchor="middle" class="t sub">完整脆壳</text>
-
-    <polygon points="134,72 142,77 134,82" fill="#1E293B"/>
-
-    <rect x="148" y="48" width="106" height="58" rx="8" fill="#FDF2F8" stroke="#EC4899" stroke-width="1.5"/>
-    <text x="201" y="72" text-anchor="middle" class="mono st" style="fill:#9D174D;">2. rupturing</text>
-    <text x="201" y="90" text-anchor="middle" class="t sub">受压裂纹</text>
-
-    <polygon points="262,72 270,77 262,82" fill="#1E293B"/>
-
-    <rect x="276" y="48" width="92" height="58" rx="8" fill="#EFF6FF" stroke="#3B82F6" stroke-width="1.5"/>
-    <text x="322" y="72" text-anchor="middle" class="mono st" style="fill:#1E40AF;">3. crumbled</text>
-    <text x="322" y="90" text-anchor="middle" class="t sub">壳体碎裂</text>
-
-    <!-- Bottom row -->
-    <rect x="54"  y="142" width="128" height="62" rx="8" fill="#E0F7FA" stroke="#06B6D4" stroke-width="1.5"/>
-    <text x="118" y="168" text-anchor="middle" class="mono st" style="fill:#155E75;">4. kneading</text>
-    <text x="118" y="186" text-anchor="middle" class="t sub">PBD 揉捏形变</text>
-
-    <polygon points="194,168 202,173 194,178" fill="#1E293B"/>
-
-    <rect x="212" y="142" width="128" height="62" rx="8" fill="#F0FDF4" stroke="#16A34A" stroke-width="1.5"/>
-    <text x="276" y="168" text-anchor="middle" class="mono st" style="fill:#166534;">5. merged</text>
-    <text x="276" y="186" text-anchor="middle" class="t sub">面团融合完成</text>
+  <g transform="translate(488, 28)">
+    <rect x="0" y="0" width="428" height="284" rx="14" class="card" />
+    <g data-hairline-component="stack">
+<path d="M135.53 177.64L136.74 175.46L139.3 173.57L199.52 141.47L203.17 140.05L207.55 139.25L212.24 139.13L216.77 139.71L220.71 140.94L287.59 169.84L290.54 171.59L292.22 173.7L292.47 175.95L292.47 183.84L291.26 186.02L288.7 187.91L228.48 220.01L224.83 221.43L220.45 222.24L215.76 222.35L211.23 221.77L207.29 220.54L140.41 191.64L137.46 189.89L135.78 187.78L135.53 185.53Z" class="hl-lo-plate" />
+<path d="M292.47 175.95L291.26 178.12L288.7 180.01L228.48 212.12L224.83 213.53L220.45 214.34L215.76 214.46L211.23 213.88L207.29 212.65L140.41 183.74L137.46 181.99L135.78 179.89" class="hl-crease" />
+<path d="M135.53 148.69L136.74 146.51L139.3 144.62L199.52 112.52L203.17 111.1L207.55 110.3L212.24 110.18L216.77 110.76L220.71 111.99L287.59 140.89L290.54 142.64L292.22 144.75L292.47 147L292.47 154.89L291.26 157.07L288.7 158.96L228.48 191.06L224.83 192.48L220.45 193.29L215.76 193.4L211.23 192.82L207.29 191.59L140.41 162.69L137.46 160.94L135.78 158.83L135.53 156.58Z" class="hl-sil" />
+<path d="M292.47 147L291.26 149.17L288.7 151.06L228.48 183.17L224.83 184.58L220.45 185.39L215.76 185.51L211.23 184.93L207.29 183.7L140.41 154.79L137.46 153.04L135.78 150.94" class="hl-crease" />
+<path d="M135.53 119.74L136.74 117.56L139.3 115.67L199.52 83.57L203.17 82.15L207.55 81.35L212.24 81.23L216.77 81.81L220.71 83.04L287.59 111.94L290.54 113.69L292.22 115.8L292.47 118.05L292.47 125.94L291.26 128.12L288.7 130.01L228.48 162.11L224.83 163.53L220.45 164.34L215.76 164.45L211.23 163.87L207.29 162.64L140.41 133.74L137.46 131.99L135.78 129.88L135.53 127.63Z" class="hl-sil" />
+<path d="M292.47 118.05L291.26 120.22L288.7 122.11L228.48 154.22L224.83 155.63L220.45 156.44L215.76 156.56L211.23 155.98L207.29 154.75L140.41 125.84L137.46 124.09L135.78 121.99" class="hl-crease" />
+<path d="M135.53 90.79L136.74 88.61L139.3 86.72L199.52 54.62L203.17 53.2L207.55 52.4L212.24 52.28L216.77 52.86L220.71 54.09L287.59 82.99L290.54 84.74L292.22 86.85L292.47 89.1L292.47 96.99L291.26 99.17L288.7 101.06L228.48 133.16L224.83 134.58L220.45 135.39L215.76 135.5L211.23 134.92L207.29 133.69L140.41 104.79L137.46 103.04L135.78 100.93L135.53 98.68Z" class="hl-hi-plate" />
+<path d="M228.48 125.27L224.83 126.68L220.45 127.49L215.76 127.61L211.23 127.03L207.29 125.8L140.41 96.89L137.46 95.14L135.78 93.04L135.53 90.79L136.74 88.61L139.3 86.72L199.52 54.62L203.17 53.2L207.55 52.4L212.24 52.28L216.77 52.86L220.71 54.09L287.59 82.99L290.54 84.74L292.22 86.85L292.47 89.1L291.26 91.27L288.7 93.16Z" fill="var(--rose-fill)" stroke="none" />
+<path d="M292.47 89.1L291.26 91.27L288.7 93.16L228.48 125.27L224.83 126.68L220.45 127.49L215.76 127.61L211.23 127.03L207.29 125.8L140.41 96.89L137.46 95.14L135.78 93.04" class="hl-edge-line" />
+</g>
+    <text x="20" y="266" class="t-mono-tag">INTACT · RUPTURING · MERGED</text>
+    <text x="408" y="266" text-anchor="end" class="t-mono-tag">/CRISPY-SQUISHY/</text>
   </g>
 </svg>
