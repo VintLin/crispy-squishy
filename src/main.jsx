@@ -65,7 +65,7 @@ function Icon({ name }) {
 
 function App() {
   const [itemId, setItemId] = useState(SQUISHY_COLLECTION[0].id);
-  const [effect, setEffect] = useState("clear");
+  const [effect, setEffect] = useState("crispy");
   const [status, setStatus] = useState("idle");
   const [isDark, setIsDark] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -95,16 +95,19 @@ function App() {
       soundRef.current = new SquishySound();
     }
     const sound = soundRef.current;
+    sound.mode = effect === "crispy" ? "crunchy" : "gel";
     sound.resume();
     if (!sound.enabled) {
       const ready = await sound.enable();
       if (ready && simulationRef.current) {
         simulationRef.current.soundFeedback = (shape, pressure) => sound.update(shape, pressure);
+        simulationRef.current.onCrack = () => sound.triggerCrack();
       }
     } else if (simulationRef.current && !simulationRef.current.soundFeedback) {
       simulationRef.current.soundFeedback = (shape, pressure) => sound.update(shape, pressure);
+      simulationRef.current.onCrack = () => sound.triggerCrack();
     }
-  }, []);
+  }, [effect]);
 
   const handlePointerDown = (event) => {
     if (event.button !== 0) return;
@@ -215,6 +218,7 @@ function App() {
 
   useEffect(() => {
     simulationRef.current?.setItemAndEffect(selectedItem, effect);
+    void soundRef.current?.setMode(effect === "crispy" ? "crunchy" : "gel");
   }, [selectedItem, effect]);
 
   useEffect(() => {

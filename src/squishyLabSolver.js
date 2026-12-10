@@ -49,6 +49,9 @@ export class SoftBody {
     this.velocity = new Float64Array(this.positions.length);
     this.memory = this.velocity.slice();
     this.previousMemory = this.memory.slice();
+    this.plasticMemory = new Float64Array(this.positions.length);
+    this.previousPlasticMemory = new Float64Array(this.positions.length);
+    this.plasticMode = false;
     this.targets = this.positions.slice();
     this.edgeTargets = this.cage.lengths.slice();
     this.volumeTargets = this.cage.volumes.slice();
@@ -66,10 +69,16 @@ export class SoftBody {
     this.config = compileSpec(spec);
   }
 
+  setPlasticMode(enabled) {
+    this.plasticMode = Boolean(enabled);
+  }
+
   reset() {
     this.positions.set(this.cage.rest);
     this.velocity.fill(0);
     this.memory.fill(0);
+    this.plasticMemory.fill(0);
+    this.previousPlasticMemory.fill(0);
     this.contact = null;
     this.time = 0;
   }
@@ -102,14 +111,28 @@ export class SoftBody {
     const cfg = this.config;
     this.previous.set(p);
     this.previousMemory.set(this.memory);
+    this.previousPlasticMemory.set(this.plasticMemory);
     this.time += h;
 
     const damping = Math.exp(-cfg.dampingRate * h);
     const creep = 1 - Math.exp(-h / cfg.creepTau);
     const decay = Math.exp(-h / cfg.recoveryTau);
+    const plasticCreep = 1 - Math.exp(-h / 0.14);
+    const plasticSpringDecay = Math.exp(-h / 0.35);
 
     for (let i = 0; i < p.length; i += 1) {
-      if (this.contact) {
+      if (this.plasticMode) {
+        if (this.contact) {
+          const disp = p[i] - rest[i];
+          const nextPlastic = this.plasticMemory[i] + (0.86 * disp - this.plasticMemory[i]) * plasticCreep;
+          this.plasticMemory[i] = Math.max(-0.72, Math.min(0.72, nextPlastic));
+          this.memory[i] += (0.94 * disp - this.memory[i]) * plasticCreep;
+        } else {
+          // Only the small elastic excess springs back; plastic dent stays permanently.
+          this.memory[i] =
+            this.plasticMemory[i] + (this.memory[i] - this.plasticMemory[i]) * plasticSpringDecay;
+        }
+      } else if (this.contact) {
         this.memory[i] += (cfg.memoryFraction * (p[i] - rest[i]) - this.memory[i]) * creep;
       } else {
         this.memory[i] *= decay;
@@ -128,7 +151,8 @@ export class SoftBody {
     for (let t = 0; t < volumes.length; t += 1) {
       const j = t * 4;
       const v = signedVolume(this.targets, tets[j], tets[j + 1], tets[j + 2], tets[j + 3]);
-      this.volumeTargets[t] = Math.max(volumes[t] * 0.4, volumes[t] + (v - volumes[t]) * this.spec.compressibility);
+      const comp = this.plasticMode ? 0.28 : this.spec.compressibility;
+      this.volumeTargets[t] = Math.max(volumes[t] * 0.4, volumes[t] + (v - volumes[t]) * comp);
     }
 
     const contact = this.contact;
@@ -202,6 +226,7 @@ export class SoftBody {
       p.set(this.previous);
       this.velocity.fill(0);
       this.memory.set(this.previousMemory);
+      this.plasticMemory.set(this.previousPlasticMemory);
       this.safetyBackoffs += 1;
     } else {
       for (let i = 0; i < p.length; i += 1) {
@@ -301,14 +326,19 @@ export class SoftBody {
   maxDisplacement() {
     let max = 0;
     for (let i = 0; i < this.positions.length; i += 3) {
-      max = Math.max(
-        max,
-        Math.hypot(
-          this.positions[i] - this.cage.rest[i],
-          this.positions[i + 1] - this.cage.rest[i + 1],
-          this.positions[i + 2] - this.cage.rest[i + 2]
-        )
+      const posErr = Math.hypot(
+        this.positions[i] - this.targets[i],
+        this.positions[i + 1] - this.targets[i + 1],
+        this.positions[i + 2] - this.targets[i + 2]
       );
+      const memErr = this.plasticMode
+        ? Math.hypot(
+            this.memory[i] - this.plasticMemory[i],
+            this.memory[i + 1] - this.plasticMemory[i + 1],
+            this.memory[i + 2] - this.plasticMemory[i + 2]
+          )
+        : Math.hypot(this.memory[i], this.memory[i + 1], this.memory[i + 2]);
+      max = Math.max(max, posErr, memErr);
     }
     return max;
   }

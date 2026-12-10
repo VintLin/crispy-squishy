@@ -5,8 +5,10 @@ export const SQUISHY_COLLECTION = [
     name: "Jelly cube",
     note: "Clear with glitter",
     color: "#87cdda",
+    crispyShellColor: "#6ec3d8",
+    crispyDoughColor: "#fdf3dc",
     face: false,
-    defaultEffect: "clear",
+    defaultEffect: "crispy",
   },
   {
     id: "drop",
@@ -14,8 +16,10 @@ export const SQUISHY_COLLECTION = [
     name: "Jelly Drop",
     note: "A sparkling teardrop with a soft rounded tip",
     color: "#92cde3",
+    crispyShellColor: "#ee859a",
+    crispyDoughColor: "#fff4e0",
     face: false,
-    defaultEffect: "clear",
+    defaultEffect: "crispy",
   },
   {
     id: "cheese",
@@ -23,8 +27,10 @@ export const SQUISHY_COLLECTION = [
     name: "Cheese",
     note: "A cheese wedge with little holes",
     color: "#f3be4d",
+    crispyShellColor: "#e69c2c",
+    crispyDoughColor: "#fff1be",
     face: false,
-    defaultEffect: "glitter",
+    defaultEffect: "crispy",
   },
   {
     id: "mochi",
@@ -32,12 +38,15 @@ export const SQUISHY_COLLECTION = [
     name: "Mochi",
     note: "The original little cloud",
     color: "#a996ee",
+    crispyShellColor: "#947ae8",
+    crispyDoughColor: "#f8f0fe",
     face: true,
-    defaultEffect: "glitter",
+    defaultEffect: "crispy",
   },
 ];
 
 export const SURFACE_EFFECTS = [
+  { id: "crispy", label: "Crispy 脆皮" },
   { id: "glitter", label: "✦ Glitter" },
   { id: "clear", label: "Clear ✦" },
 ];

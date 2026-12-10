@@ -1,7 +1,7 @@
 export class SquishySound {
   constructor() {
     this.enabled = false;
-    this.mode = "gel";
+    this.mode = "crunchy";
     this.recordings = new Map();
     this.context = undefined;
     this.recording = undefined;
@@ -46,6 +46,41 @@ export class SquishySound {
       await this.context?.suspend().catch(() => {});
       return false;
     }
+  }
+
+  async setMode(nextMode) {
+    if (this.mode === nextMode) return;
+    this.mode = nextMode;
+    this.quiet();
+    if (this.enabled) {
+      await this.enable();
+    }
+  }
+
+  triggerCrack() {
+    const ctx = this.context;
+    const buf = this.recordings.get("crunchy") ?? this.recording;
+    if (!this.enabled || !ctx || !buf || ctx.state !== "running" || document.hidden) return;
+    const now = ctx.currentTime;
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    const duration = 0.24;
+    const rate = 1.05 + Math.random() * 0.18;
+    source.buffer = buf;
+    source.playbackRate.value = rate;
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(0.62, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + duration);
+    source.connect(gain);
+    gain.connect(this.master);
+    this.sources.add(source);
+    source.onended = () => {
+      this.sources.delete(source);
+      source.disconnect();
+      gain.disconnect();
+    };
+    const maxOffset = Math.max(0, buf.duration - duration * rate);
+    source.start(now, Math.random() * maxOffset, duration * rate);
   }
 
   async disable(suspend = true) {
