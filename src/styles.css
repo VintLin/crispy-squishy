@@ -100,8 +100,8 @@ button:focus-visible,
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: clamp(12px, 2vw, 28px);
-  padding: 12px 4px 2px;
+  gap: clamp(8px, 1.3vw, 18px);
+  padding: 10px 4px 2px;
 }
 
 .shape-picker,
@@ -109,7 +109,7 @@ button:focus-visible,
 .option-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .shape-option {
@@ -118,8 +118,8 @@ button:focus-visible,
   align-items: center;
   justify-content: center;
   gap: 3px;
-  min-width: 78px;
-  padding: 6px 10px 7px;
+  min-width: 68px;
+  padding: 5px 8px 6px;
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--button-bg);

@@ -1,6 +1,6 @@
 import { StrictMode, useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { FINISH_MODES, SQUISHY_CATALOG } from "./catalog";
+import { FINISH_MODES, INCLUSION_MODES, SQUISHY_CATALOG } from "./catalog";
 import { SoundEngine } from "./soundEngine";
 import { SquishyStage } from "./squishyStage";
 import "./styles.css";
@@ -31,6 +31,27 @@ function ShapeGlyph({ id }) {
         <path d="M10 23 L34 9 L54 22 L32 27 Z" fill="#ffdf7d" />
         <circle cx="23" cy="30" r="3.4" fill="#c97b14" />
         <circle cx="42" cy="31" r="4" fill="#c97b14" />
+      </svg>
+    );
+  }
+  if (id === "caramel-pudding") {
+    return (
+      <svg viewBox="0 0 64 44" aria-hidden="true" className="shape-thumbnail">
+        <path d="M13 36 L19 14 Q32 7 45 14 L51 36 Q32 42 13 36 Z" fill="#f5cc68" />
+        <path d="M18 16 Q32 7 46 16 Q42 22 36 19 Q31 23 26 19 Q21 22 18 16 Z" fill="#c76c27" />
+        <ellipse cx="29" cy="13" rx="6" ry="2.2" fill="#f9d89c" opacity="0.55" />
+      </svg>
+    );
+  }
+  if (id === "kitty-paw") {
+    return (
+      <svg viewBox="0 0 64 44" aria-hidden="true" className="shape-thumbnail">
+        <ellipse cx="32" cy="29" rx="15" ry="11" fill="#f4b3c4" />
+        <circle cx="17" cy="17" r="5.5" fill="#f4b3c4" />
+        <circle cx="27" cy="11.5" r="5.5" fill="#f4b3c4" />
+        <circle cx="37" cy="11.5" r="5.5" fill="#f4b3c4" />
+        <circle cx="47" cy="17" r="5.5" fill="#f4b3c4" />
+        <ellipse cx="32" cy="30" rx="8.5" ry="6" fill="#ff8fab" opacity="0.7" />
       </svg>
     );
   }
@@ -66,6 +87,7 @@ function Icon({ name }) {
 function App() {
   const [itemId, setItemId] = useState(SQUISHY_CATALOG[0].id);
   const [mode, setMode] = useState("crispy");
+  const [inclusion, setInclusion] = useState("beads");
   const [status, setStatus] = useState("idle");
   const [isDark, setIsDark] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -178,7 +200,7 @@ function App() {
     const stage = stageRef.current;
     if (!canvas || !stage) return undefined;
 
-    const simulation = new SquishyStage(canvas, selectedItem, mode, setStatus);
+    const simulation = new SquishyStage(canvas, selectedItem, mode, inclusion, setStatus);
     simulation.setTheme(isDark);
     simulationRef.current = simulation;
 
@@ -222,9 +244,9 @@ function App() {
   }, []);
 
   useEffect(() => {
-    simulationRef.current?.setItemAndMode(selectedItem, mode);
+    simulationRef.current?.setConfig(selectedItem, mode, inclusion);
     soundRef.current?.setMode(mode);
-  }, [selectedItem, mode]);
+  }, [selectedItem, mode, inclusion]);
 
   useEffect(() => {
     simulationRef.current?.setTheme(isDark);
@@ -273,6 +295,20 @@ function App() {
               className={`finish-option ${mode === entry.id ? "is-selected" : ""}`}
               onClick={() => setMode(entry.id)}
               aria-pressed={mode === entry.id}
+            >
+              {entry.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="finish-picker inclusion-picker" role="group" aria-label="选择内部夹心">
+          {INCLUSION_MODES.map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              className={`finish-option ${inclusion === entry.id ? "is-selected" : ""}`}
+              onClick={() => setInclusion(entry.id)}
+              aria-pressed={inclusion === entry.id}
             >
               {entry.label}
             </button>

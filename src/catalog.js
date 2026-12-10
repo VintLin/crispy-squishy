@@ -47,12 +47,42 @@ export const SQUISHY_CATALOG = [
     crispyFractureColor: "#faf6ff",
     hasFace: true,
   },
+  {
+    id: "caramel-pudding",
+    shape: "caramel-pudding",
+    name: "焦糖布蕾",
+    enName: "Caramel Pudding",
+    note: "焦糖琥珀脆壳，嫩滑奶黄布丁内芯",
+    color: "#f4cb6a",
+    crispyShellColor: "#c86d28",
+    crispyDoughColor: "#fff2ba",
+    crispyFractureColor: "#ffefd0",
+    hasFace: false,
+  },
+  {
+    id: "kitty-paw",
+    shape: "kitty-paw",
+    name: "奶油猫爪",
+    enName: "Kitty Paw",
+    note: "软萌四趾肉垫，蜜桃粉脆壳与奶油内芯",
+    color: "#f6b9c8",
+    crispyShellColor: "#f08ca4",
+    crispyDoughColor: "#fff0f4",
+    crispyFractureColor: "#fff8fa",
+    hasFace: false,
+  },
 ];
 
 export const FINISH_MODES = [
   { id: "crispy", label: "脆壳", enLabel: "Crispy" },
   { id: "sparkle", label: "细闪", enLabel: "Sparkle" },
   { id: "glass", label: "透亮", enLabel: "Glass" },
+];
+
+export const INCLUSION_MODES = [
+  { id: "none", label: "无夹心" },
+  { id: "beads", label: "彩珠" },
+  { id: "duck", label: "小鸭" },
 ];
 
 export const DEFAULT_PHYSICS_SPEC = {

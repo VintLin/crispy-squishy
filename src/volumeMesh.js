@@ -15,6 +15,8 @@ const SHAPE_SCALE = {
   "sugar-cube": [0.84, 1.04, 0.92],
   "berry-drop": [0.88, 1.24, 0.88],
   "cheese-wedge": [1.06, 0.68, 0.96],
+  "caramel-pudding": [0.98, 0.92, 0.98],
+  "kitty-paw": [1.02, 0.92, 0.52],
 };
 
 const TET_PERMUTATIONS = [
@@ -46,6 +48,40 @@ export function mapShapePoint(x, y, z, r, shape = "sugar-cube") {
   if (shape === "berry-drop") {
     const taper = 1.12 - (0.7 * (sy + 1)) / 2;
     return [sx * r[0] * taper, (sy + 1) * r[1] + 0.04, sz * r[2] * taper];
+  }
+
+  if (shape === "caramel-pudding") {
+    // Tapered pudding dome with subtle scalloped flutes around the waist
+    const t = (y + 1) / 2;
+    const angle = Math.atan2(sz, sx);
+    const rho = Math.hypot(sx, sz);
+    const flute = 1 + 0.035 * Math.cos(10 * angle) * Math.min(1, rho * 1.4) * (1 - t * 0.4);
+    const profile = (1.16 - 0.34 * t) * flute;
+    return [
+      (x * 0.16 + sx * 0.84) * r[0] * profile,
+      (y * 0.22 + sy * 0.78 + 1) * r[1] + 0.04,
+      (z * 0.16 + sz * 0.84) * r[2] * profile,
+    ];
+  }
+
+  if (shape === "kitty-paw") {
+    // Broad padded palm + four rounded toe lobes sharing one continuous volume
+    const px = x * Math.sqrt(Math.max(0, 1 - (y * y) / 2));
+    const py = y * Math.sqrt(Math.max(0, 1 - (x * x) / 2));
+    const rho = Math.hypot(px, py);
+    const bx = 0.2 * x + 0.8 * px;
+    const by = 0.2 * y + 0.8 * py;
+    const t = (by + 1) / 2;
+    const toes = [-0.66, -0.24, 0.24, 0.66].reduce(
+      (sum, c) => sum + Math.exp(-(((bx - c) / 0.17) ** 2)),
+      0
+    );
+    const bevel = 1 - 0.1 * z * z;
+    return [
+      bx * (0.8 + 0.2 * t) * bevel * r[0],
+      (by + 0.44 * toes * t ** 5 + 1) * bevel * r[1] + 0.04,
+      z * r[2] * Math.sqrt(Math.max(0.15, 1 - 0.55 * rho * rho)),
+    ];
   }
 
   const round = shape === "cheese-wedge" ? 0.14 : 0.35;
@@ -325,6 +361,42 @@ export function facePoint(surface, axis, sign, u, v) {
   return fu + fv <= 1
     ? { nodes: [a, b, c], weights: [1 - fu - fv, fu, fv] }
     : { nodes: [b, d, c], weights: [1 - fv, fu + fv - 1, 1 - fu] };
+}
+
+export function cagePoint(cage, q) {
+  const g = q.map((v) => ((v + 1) * cage.cells) / 2);
+  const cell = g.map((v) => Math.min(cage.cells - 1, Math.max(0, Math.floor(v))));
+  const f = g.map((v, i) => Math.max(0, Math.min(1, v - cell[i])));
+  const n = cage.cells + 1;
+  const id = (x, y, z) => x + n * (y + n * z);
+  const nodes = [];
+  const weights = [];
+  for (let x = 0; x < 2; x += 1) {
+    for (let y = 0; y < 2; y += 1) {
+      for (let z = 0; z < 2; z += 1) {
+        const w = (x ? f[0] : 1 - f[0]) * (y ? f[1] : 1 - f[1]) * (z ? f[2] : 1 - f[2]);
+        if (w > 1e-6) {
+          nodes.push(id(cell[0] + x, cell[1] + y, cell[2] + z));
+          weights.push(w);
+        }
+      }
+    }
+  }
+  return { nodes, weights };
+}
+
+export function sampleCagePoint(positions, point) {
+  let x = 0;
+  let y = 0;
+  let z = 0;
+  for (let k = 0; k < point.nodes.length; k += 1) {
+    const idx = point.nodes[k] * 3;
+    const w = point.weights[k];
+    x += positions[idx] * w;
+    y += positions[idx + 1] * w;
+    z += positions[idx + 2] * w;
+  }
+  return [x, y, z];
 }
 
 export function surfacePoint(surface, q) {

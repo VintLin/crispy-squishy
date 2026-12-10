@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { DEFAULT_PHYSICS_SPEC, compilePhysicsSpec } from "./catalog";
 import { CrispyShell } from "./crispyShell";
+import { InnerCharms } from "./innerCharms";
 import { SurfaceFX } from "./surfaceFX";
 import { createEmbeddedSurface, embedSurface, surfacePoint } from "./volumeMesh";
 import {
@@ -51,7 +52,7 @@ function createMinimalGlassPlinthTexture() {
 }
 
 export class SquishyStage {
-  constructor(canvas, item, mode = "crispy", onState = () => {}) {
+  constructor(canvas, item, mode = "crispy", inclusion = "beads", onState = () => {}) {
     this.canvas = canvas;
     this.onState = onState;
     this.soundFeedback = undefined;
@@ -62,12 +63,14 @@ export class SquishyStage {
     this.clayBumpTexture = undefined;
     this.surfaceFX = undefined;
     this.crispyShell = undefined;
+    this.innerCharms = undefined;
     this.clock = new FixedClock();
     this.raycaster = new THREE.Raycaster();
     this.angle = 0.38;
     this.isDark = false;
     this.item = item;
     this.mode = mode;
+    this.inclusion = inclusion;
 
     this.spec = { ...DEFAULT_PHYSICS_SPEC, color: item.color };
     this.held = false;
@@ -120,6 +123,7 @@ export class SquishyStage {
 
     this.addLightsAndFloor();
     this.rebuildCrispyShell();
+    this.rebuildInnerCharms();
     this.rebuildSurfaceFX();
     this.updateMaterial();
     this.updateCamera();
@@ -250,9 +254,11 @@ export class SquishyStage {
 
   updateCamera() {
     const targetY = this.body.cage.radii[1] * 0.95;
+    const isPaw = this.item.shape === "kitty-paw";
+    const camY = isPaw ? 3.15 : 4.3;
     this.camera.position.set(
       Math.sin(this.angle) * 5.3,
-      targetY + (4.3 - targetY),
+      targetY + (camY - targetY),
       Math.cos(this.angle) * 5.3
     );
     this.camera.lookAt(0, targetY, 0);
@@ -273,13 +279,15 @@ export class SquishyStage {
     this.contactShadow.material.opacity = isDark ? 0.45 : 1;
   }
 
-  setItemAndMode(item, mode) {
+  setConfig(item, mode, inclusion) {
     const shapeChanged = this.item.shape !== item.shape;
     const modeChanged = this.mode !== mode;
+    const inclusionChanged = this.inclusion !== inclusion;
     const fxChanged = shapeChanged || this.item.hasFace !== item.hasFace || modeChanged;
 
     this.item = item;
     this.mode = mode;
+    this.inclusion = inclusion;
     this.spec = { ...this.spec, color: item.color };
 
     if (shapeChanged) {
@@ -290,6 +298,9 @@ export class SquishyStage {
       if (modeChanged) {
         this.body.reset();
         this.rebuildCrispyShell();
+      }
+      if (inclusionChanged) {
+        this.rebuildInnerCharms();
       }
       if (fxChanged) {
         this.rebuildSurfaceFX();
@@ -315,7 +326,20 @@ export class SquishyStage {
     this.visibleProbe = surfacePoint(this.surface, STANDARD_PRESS.logicalPoint);
     this.updateCamera();
     this.rebuildCrispyShell();
+    this.rebuildInnerCharms();
     this.rebuildSurfaceFX();
+  }
+
+  rebuildInnerCharms() {
+    if (this.innerCharms) {
+      this.scene.remove(this.innerCharms.group);
+      this.innerCharms.dispose();
+      this.innerCharms = undefined;
+    }
+    if (this.inclusion === "none") return;
+    this.innerCharms = new InnerCharms(this.body.cage, this.inclusion);
+    this.scene.add(this.innerCharms.group);
+    this.innerCharms.update(this.body.positions);
   }
 
   rebuildCrispyShell() {
@@ -352,11 +376,23 @@ export class SquishyStage {
     );
   }
 
+  ensureEnvironment() {
+    if (!this.environment) {
+      const generator = new THREE.PMREMGenerator(this.renderer);
+      const room = new RoomEnvironment();
+      this.environment = generator.fromScene(room, 0.04);
+      room.dispose();
+      generator.dispose();
+    }
+    return this.environment.texture;
+  }
+
   updateMaterial() {
     const m = this.mesh.material;
     const crispy = this.mode === "crispy";
     const glass = this.mode === "glass";
     const sparkle = this.mode === "sparkle";
+    const hasInclusion = this.inclusion !== "none";
 
     if (crispy) {
       this.mesh.receiveShadow = false;
@@ -364,15 +400,19 @@ export class SquishyStage {
       m.vertexColors = true;
       m.emissive.set(this.item.crispyDoughColor ?? "#d6f5ff");
       m.emissiveIntensity = 0.16;
-      m.roughness = 0.9;
+      // Slight jelly translucency on inner dough when an inclusion is hidden inside
+      m.roughness = hasInclusion ? 0.42 : 0.9;
       m.bumpMap = this.ensureClayBumpTexture();
-      m.bumpScale = 0.014;
-      m.transmission = 0;
+      m.bumpScale = hasInclusion ? 0.008 : 0.014;
+      m.transmission = hasInclusion ? 0.46 : 0;
+      m.ior = 1.36;
+      m.thickness = 0.6;
+      m.attenuationColor.set(this.item.crispyDoughColor ?? "#d6f5ff");
+      m.attenuationDistance = hasInclusion ? 2.4 : Infinity;
       m.clearcoat = 0;
       m.clearcoatRoughness = 0.8;
-      m.envMap = null;
-      m.envMapIntensity = 0.18;
-      m.attenuationDistance = Infinity;
+      m.envMap = hasInclusion ? this.ensureEnvironment() : null;
+      m.envMapIntensity = hasInclusion ? 0.55 : 0.18;
     } else {
       this.mesh.receiveShadow = true;
       m.vertexColors = false;
@@ -380,23 +420,18 @@ export class SquishyStage {
       m.emissiveIntensity = 0;
       m.bumpMap = null;
       m.color.set(this.spec.color);
-      m.roughness = glass ? 0.09 : sparkle ? 0.4 : compilePhysicsSpec(this.spec).roughness;
-      m.transmission = glass ? 0.91 : 0;
+      // In Sparkle mode with an inclusion, give soft milky-jelly translucency so charms peek through
+      const jellySparkle = sparkle && hasInclusion;
+      m.roughness = glass ? 0.09 : jellySparkle ? 0.22 : sparkle ? 0.4 : compilePhysicsSpec(this.spec).roughness;
+      m.transmission = glass ? 0.91 : jellySparkle ? 0.62 : 0;
       m.ior = 1.38;
-      m.thickness = 0.9;
+      m.thickness = glass ? 0.9 : 0.65;
       m.attenuationColor.set(this.spec.color);
-      m.attenuationDistance = glass ? 2.8 : Infinity;
-      m.clearcoat = glass ? 1 : sparkle ? 0.35 : 0;
+      m.attenuationDistance = glass ? 2.8 : jellySparkle ? 2.2 : Infinity;
+      m.clearcoat = glass ? 1 : sparkle ? 0.45 : 0;
       m.clearcoatRoughness = 0.12;
-      m.envMapIntensity = glass ? 1.1 : 0.25;
-      if (glass && !this.environment) {
-        const generator = new THREE.PMREMGenerator(this.renderer);
-        const room = new RoomEnvironment();
-        this.environment = generator.fromScene(room, 0.04);
-        room.dispose();
-        generator.dispose();
-      }
-      m.envMap = glass ? this.environment.texture : null;
+      m.envMapIntensity = glass ? 1.1 : jellySparkle ? 0.7 : 0.25;
+      m.envMap = glass || jellySparkle ? this.ensureEnvironment() : null;
     }
 
     m.needsUpdate = true;
@@ -555,6 +590,7 @@ export class SquishyStage {
       colorAttr.needsUpdate = true;
     }
 
+    this.innerCharms?.update(this.body.positions);
     this.surfaceFX?.update(posAttr.array, normArr);
   }
 
@@ -649,6 +685,7 @@ export class SquishyStage {
   dispose() {
     this.disposed = true;
     this.crispyShell?.dispose();
+    this.innerCharms?.dispose();
     this.clayBumpTexture?.dispose();
     this.surfaceFX?.dispose();
     this.environment?.dispose();
