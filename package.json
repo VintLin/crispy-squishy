@@ -10,6 +10,7 @@
     "deploy:pages": "npm run build && gh-pages -d dist --branch gh-pages --dotfiles --nojekyll"
   },
   "dependencies": {
+    "lucide-react": "^1.89.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "three": "^0.187.0"

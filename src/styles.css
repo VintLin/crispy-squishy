@@ -49,6 +49,27 @@
   --radius-lg: 0.875rem;
   --radius-xl: 1rem;
 
+  /* vint-draw ShapeGlyph hairline & macaron tokens (Light) */
+  --glyph-ink: color-mix(in srgb, var(--ink) 64%, transparent);
+  --glyph-detail: color-mix(in srgb, var(--ink) 44%, transparent);
+  --glyph-highlight: rgba(255, 255, 255, 0.92);
+  --glyph-blush: rgba(251, 113, 133, 0.28);
+
+  --mac-blue-fill: #eff6ff;
+  --mac-blue-strong: #dbeafe;
+  --mac-blue-deep: #bfdbfe;
+  --mac-rose-fill: #fff1f2;
+  --mac-rose-strong: #ffe4e6;
+  --mac-rose-deep: #fecdd3;
+  --mac-amber-fill: #fffbeb;
+  --mac-amber-strong: #fef3c7;
+  --mac-amber-deep: #fde68a;
+  --mac-caramel-fill: #fef3c7;
+  --mac-caramel-strong: #fde68a;
+  --mac-violet-fill: #f5f3ff;
+  --mac-violet-strong: #ede9fe;
+  --mac-violet-deep: #ddd6fe;
+
   color-scheme: light;
   font-family: var(--font-sans);
   font-synthesis: none;
@@ -77,6 +98,27 @@ html.dark,
   --line: rgba(255, 255, 255, 0.09);
   --line-strong: rgba(255, 255, 255, 0.18);
   --bevel-top: rgb(255 255 255 / 0.05);
+
+  /* vint-draw ShapeGlyph hairline & macaron tokens (Dark) */
+  --glyph-ink: color-mix(in srgb, var(--ink) 64%, transparent);
+  --glyph-detail: color-mix(in srgb, var(--ink) 42%, transparent);
+  --glyph-highlight: rgba(255, 255, 255, 0.36);
+  --glyph-blush: rgba(251, 113, 133, 0.28);
+
+  --mac-blue-fill: rgba(96, 165, 250, 0.13);
+  --mac-blue-strong: rgba(96, 165, 250, 0.22);
+  --mac-blue-deep: rgba(96, 165, 250, 0.32);
+  --mac-rose-fill: rgba(251, 113, 133, 0.13);
+  --mac-rose-strong: rgba(251, 113, 133, 0.22);
+  --mac-rose-deep: rgba(251, 113, 133, 0.32);
+  --mac-amber-fill: rgba(251, 146, 60, 0.13);
+  --mac-amber-strong: rgba(251, 146, 60, 0.22);
+  --mac-amber-deep: rgba(251, 146, 60, 0.32);
+  --mac-caramel-fill: rgba(245, 158, 11, 0.22);
+  --mac-caramel-strong: rgba(245, 158, 11, 0.34);
+  --mac-violet-fill: rgba(167, 139, 250, 0.14);
+  --mac-violet-strong: rgba(167, 139, 250, 0.23);
+  --mac-violet-deep: rgba(167, 139, 250, 0.33);
 
   color-scheme: dark;
 }
@@ -229,9 +271,9 @@ a:focus-visible,
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  min-width: 60px;
-  padding: 4px 6px 5px;
+  gap: 3px;
+  min-width: 58px;
+  padding: 5px 7px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background-color: transparent;
@@ -259,9 +301,113 @@ a:focus-visible,
 }
 
 .shape-thumbnail {
-  width: 44px;
-  height: 29px;
+  width: 24px;
+  height: 24px;
   display: block;
+  flex-shrink: 0;
+}
+
+.shape-thumbnail path,
+.shape-thumbnail ellipse,
+.shape-thumbnail circle {
+  transition:
+    fill 160ms ease,
+    stroke 160ms ease,
+    opacity 160ms ease;
+}
+
+.shape-glyph-blue {
+  --glyph-fill: var(--mac-blue-fill);
+  --glyph-accent: var(--mac-blue-strong);
+}
+
+.shape-glyph-rose {
+  --glyph-fill: var(--mac-rose-fill);
+  --glyph-accent: var(--mac-rose-strong);
+}
+
+.shape-glyph-amber {
+  --glyph-fill: var(--mac-amber-fill);
+  --glyph-accent: var(--mac-amber-strong);
+  --glyph-caramel: var(--mac-caramel-fill);
+}
+
+.shape-glyph-violet {
+  --glyph-fill: var(--mac-violet-fill);
+  --glyph-accent: var(--mac-violet-strong);
+}
+
+.shape-option:hover .shape-thumbnail {
+  --glyph-ink: color-mix(in srgb, var(--ink) 86%, transparent);
+  --glyph-detail: color-mix(in srgb, var(--ink) 62%, transparent);
+}
+
+.shape-option.is-selected .shape-thumbnail {
+  --glyph-ink: var(--ink);
+  --glyph-detail: color-mix(in srgb, var(--ink) 74%, transparent);
+}
+
+.shape-option.is-selected .shape-glyph-blue {
+  --glyph-fill: var(--mac-blue-strong);
+  --glyph-accent: var(--mac-blue-deep);
+}
+
+.shape-option.is-selected .shape-glyph-rose {
+  --glyph-fill: var(--mac-rose-strong);
+  --glyph-accent: var(--mac-rose-deep);
+}
+
+.shape-option.is-selected .shape-glyph-amber {
+  --glyph-fill: var(--mac-amber-strong);
+  --glyph-accent: var(--mac-amber-deep);
+  --glyph-caramel: var(--mac-caramel-strong);
+}
+
+.shape-option.is-selected .shape-glyph-violet {
+  --glyph-fill: var(--mac-violet-strong);
+  --glyph-accent: var(--mac-violet-deep);
+}
+
+.shape-thumbnail .glyph-fill {
+  fill: var(--glyph-fill);
+}
+
+.shape-thumbnail .glyph-accent {
+  fill: var(--glyph-accent);
+}
+
+.shape-thumbnail .glyph-caramel {
+  fill: var(--glyph-caramel);
+  stroke: var(--glyph-detail);
+}
+
+.shape-thumbnail .glyph-dimple {
+  fill: var(--glyph-caramel);
+  stroke: var(--glyph-detail);
+}
+
+.shape-thumbnail .glyph-outline {
+  stroke: var(--glyph-ink);
+}
+
+.shape-thumbnail .glyph-detail {
+  stroke: var(--glyph-detail);
+}
+
+.shape-thumbnail .glyph-highlight {
+  stroke: var(--glyph-highlight);
+}
+
+.shape-thumbnail .glyph-highlight-fill {
+  fill: var(--glyph-highlight);
+}
+
+.shape-thumbnail .glyph-blush {
+  fill: var(--glyph-blush);
+}
+
+.shape-thumbnail .glyph-ink-fill {
+  fill: var(--glyph-ink);
 }
 
 .shape-name {
@@ -335,6 +481,7 @@ a:focus-visible,
 .icon {
   width: 15px;
   height: 15px;
+  display: block;
   flex-shrink: 0;
 }
 
@@ -416,8 +563,8 @@ a:focus-visible,
   }
 
   .shape-thumbnail {
-    width: 38px;
-    height: 25px;
+    width: 22px;
+    height: 22px;
   }
 
   .shape-name {
