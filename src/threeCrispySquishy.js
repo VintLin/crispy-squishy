@@ -20,9 +20,11 @@ export class CrispyThreeSimulation {
     this.onState = onState;
     this.soundFeedback = undefined;
     this.onCrack = undefined;
+    this.onMergedChange = undefined;
     this.disposed = false;
     this.needsRender = true;
     this.environment = undefined;
+    this.clayBumpTexture = undefined;
     this.detailLibrary = undefined;
     this.decorations = undefined;
     this.crispyShell = undefined;
@@ -45,6 +47,8 @@ export class CrispyThreeSimulation {
     this.startY = 0;
     this.currentY = 0;
     this.pointerPoint = null;
+    this.lastHitWorld = null;
+    this.dragTangent = [0, 0, 0];
     this.pointerNormal = [0, 1, 0];
     this.targetNormal = [0, 1, 0];
     this.haloEmbedding = null;
@@ -204,11 +208,45 @@ export class CrispyThreeSimulation {
     geometry.setAttribute("position", new THREE.BufferAttribute(this.surface.rest.slice(), 3));
     const colors = new Float32Array(this.surface.rest.length).fill(1);
     geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    const vCount = this.surface.rest.length / 3;
+    const uv = new Float32Array(vCount * 2);
+    for (let i = 0; i < vCount; i += 1) {
+      const lx = this.surface.logical[i * 3];
+      const ly = this.surface.logical[i * 3 + 1];
+      const lz = this.surface.logical[i * 3 + 2];
+      uv[i * 2] = (Math.atan2(lz, lx) / (2 * Math.PI) + 0.5) * 4;
+      uv[i * 2 + 1] = ((ly + 1) / 2) * 4;
+    }
+    geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
     geometry.setIndex(new THREE.BufferAttribute(this.surface.indices, 1));
     geometry.computeVertexNormals();
     this.referenceNormals = geometry.getAttribute("normal").array.slice();
     geometry.computeBoundingSphere();
     return geometry;
+  }
+
+  ensureClayBumpTexture() {
+    if (this.clayBumpTexture) return this.clayBumpTexture;
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext("2d");
+    const img = ctx.createImageData(256, 256);
+    let seed = 7919;
+    for (let i = 0; i < img.data.length; i += 4) {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      const v = 105 + ((seed >>> 24) * 0.45);
+      img.data[i] = v;
+      img.data[i + 1] = v;
+      img.data[i + 2] = v;
+      img.data[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    this.clayBumpTexture = tex;
+    return tex;
   }
 
   updateCamera() {
@@ -299,7 +337,8 @@ export class CrispyThreeSimulation {
     this.crispyShell = new CrispyShell(
       this.surface,
       this.item.crispyShellColor ?? this.item.color,
-      this.item.crispyDoughColor ?? "#fdf3dc"
+      this.item.crispyDoughColor ?? "#d6f5ff",
+      this.item.crispyFractureColor
     );
     this.scene.add(this.crispyShell.group);
   }
@@ -329,17 +368,27 @@ export class CrispyThreeSimulation {
     const glitter = this.appearance.effect === "glitter";
 
     if (crispy) {
+      // Avoid dark self-shadowing from the outer shell onto inner dough + warm subsurface lift
+      this.mesh.receiveShadow = false;
       m.color.set("#ffffff");
       m.vertexColors = true;
-      m.roughness = 0.88;
+      m.emissive.set(this.item.crispyDoughColor ?? "#d6f5ff");
+      m.emissiveIntensity = 0.16;
+      m.roughness = 0.9;
+      m.bumpMap = this.ensureClayBumpTexture();
+      m.bumpScale = 0.014;
       m.transmission = 0;
-      m.clearcoat = 0.04;
-      m.clearcoatRoughness = 0.7;
+      m.clearcoat = 0;
+      m.clearcoatRoughness = 0.8;
       m.envMap = null;
-      m.envMapIntensity = 0.2;
+      m.envMapIntensity = 0.18;
       m.attenuationDistance = Infinity;
     } else {
+      this.mesh.receiveShadow = true;
       m.vertexColors = false;
+      m.emissive.set("#000000");
+      m.emissiveIntensity = 0;
+      m.bumpMap = null;
       m.color.set(this.spec.color);
       m.roughness = clear ? 0.09 : glitter ? 0.4 : compileSpec(this.spec).roughness;
       m.transmission = clear ? 0.91 : 0;
@@ -441,6 +490,8 @@ export class CrispyThreeSimulation {
     this.startY = clientY;
     this.currentY = clientY;
     this.pointerPoint = hit.ref;
+    this.lastHitWorld = hit.world.clone();
+    this.dragTangent = [0, 0, 0];
     this.pointerNormal = hit.normal;
     this.targetNormal = hit.normal;
     this.haloEmbedding = hit.embedding;
@@ -454,6 +505,22 @@ export class CrispyThreeSimulation {
     this.currentY = clientY;
     const hit = this.hit(clientX, clientY);
     if (hit) {
+      if (this.lastHitWorld) {
+        const dx = hit.world.x - this.lastHitWorld.x;
+        const dy = hit.world.y - this.lastHitWorld.y;
+        const dz = hit.world.z - this.lastHitWorld.z;
+        const n = this.pointerNormal;
+        const dot = dx * n[0] + dy * n[1] + dz * n[2];
+        const tx = Math.max(-0.5, Math.min(0.5, (dx - dot * n[0]) * 6));
+        const ty = Math.max(-0.5, Math.min(0.5, (dy - dot * n[1]) * 6));
+        const tz = Math.max(-0.5, Math.min(0.5, (dz - dot * n[2]) * 6));
+        this.dragTangent = [
+          this.dragTangent[0] * 0.45 + tx * 0.55,
+          this.dragTangent[1] * 0.45 + ty * 0.55,
+          this.dragTangent[2] * 0.45 + tz * 0.55,
+        ];
+      }
+      this.lastHitWorld = hit.world.clone();
       this.pointerPoint = hit.ref;
       this.targetNormal = hit.normal;
       this.haloEmbedding = hit.embedding;
@@ -476,6 +543,8 @@ export class CrispyThreeSimulation {
     this.pointer.active = false;
     this.pointer.pressure = 0;
     this.pointerPoint = null;
+    this.lastHitWorld = null;
+    this.dragTangent = [0, 0, 0];
     this.body.setContact(null);
     this.halo.visible = false;
     this.haloEmbedding = null;
@@ -505,7 +574,7 @@ export class CrispyThreeSimulation {
   update(elapsedSeconds) {
     const dt = Number.isFinite(elapsedSeconds) ? Math.min(0.05, Math.max(0, elapsedSeconds)) : FIXED_DT;
     const moving = this.held || this.body.maxDisplacement() > 1e-5;
-    let crackedThisFrame = false;
+    let crackedCountThisFrame = 0;
 
     if (!moving) {
       this.clock.pause();
@@ -523,27 +592,32 @@ export class CrispyThreeSimulation {
             this.body.setContact({
               point: this.pointerPoint,
               normal: this.pointerNormal,
+              tangent: this.dragTangent,
               intensity: pressureAt(age, (this.currentY - this.startY) / 220),
               sustain: sustainedPressureAt(age),
             });
           }
         }
+        this.dragTangent[0] *= 0.92;
+        this.dragTangent[1] *= 0.92;
+        this.dragTangent[2] *= 0.92;
         this.body.step();
         if (this.crispyShell && this.body.contact) {
           const res = this.crispyShell.applyContact(
             this.body.contact.point,
             this.body.contact.normal,
             this.body.contact.intensity,
-            FIXED_DT
+            FIXED_DT,
+            this.dragTangent
           );
-          if (res.newlyCracked) crackedThisFrame = true;
+          crackedCountThisFrame += res.newlyCrackedCount;
+          this.onMergedChange?.(res.mergedRatio);
         }
       });
       this.refreshSurface(dt);
     }
 
     if (!moving && this.crispyShell) {
-      // Keep flying crumb particles animating even after finger release
       this.crispyShell.update(
         this.geometry.getAttribute("position").array,
         this.geometry.getAttribute("normal").array,
@@ -552,8 +626,8 @@ export class CrispyThreeSimulation {
       );
     }
 
-    if (crackedThisFrame) {
-      this.onCrack?.();
+    if (crackedCountThisFrame > 0) {
+      this.onCrack?.(crackedCountThisFrame);
     }
 
     const intensity = this.body.contact?.intensity ?? 0;
@@ -589,6 +663,7 @@ export class CrispyThreeSimulation {
   dispose() {
     this.disposed = true;
     this.crispyShell?.dispose();
+    this.clayBumpTexture?.dispose();
     this.decorations?.dispose();
     this.environment?.dispose();
     this.shadowFloor.geometry.dispose();

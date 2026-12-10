@@ -97,9 +97,11 @@ export class SoftBody {
       return;
     }
     const len = Math.hypot(...contact.normal);
+    const tangent = contact.tangent && contact.tangent.every(Number.isFinite) ? [...contact.tangent] : [0, 0, 0];
     this.contact = {
       point: [...contact.point],
       normal: contact.normal.map((v) => v / len),
+      tangent,
       intensity: Math.max(0, Math.min(1, contact.intensity)),
       sustain: Math.max(0, Math.min(1, contact.sustain ?? 0)),
     };
@@ -200,6 +202,13 @@ export class SoftBody {
           const correction = Math.min(0, -depth - along) / (1 + cfg.contactCompliance / (h * h * w));
           for (let a = 0; a < 3; a += 1) {
             p[j + a] += contact.normal[a] * correction;
+          }
+          // Tangential kneading shear in plastic mode
+          if (this.plasticMode && contact.tangent) {
+            const shear = 0.045 * w * (0.4 + contact.intensity);
+            p[j] += contact.tangent[0] * shear;
+            p[j + 1] += contact.tangent[1] * shear * 0.35;
+            p[j + 2] += contact.tangent[2] * shear;
           }
         }
         p[j + 1] = Math.max(0.035, p[j + 1]);

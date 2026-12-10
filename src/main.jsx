@@ -101,11 +101,13 @@ function App() {
       const ready = await sound.enable();
       if (ready && simulationRef.current) {
         simulationRef.current.soundFeedback = (shape, pressure) => sound.update(shape, pressure);
-        simulationRef.current.onCrack = () => sound.triggerCrack();
+        simulationRef.current.onCrack = (count) => sound.triggerCrack(count);
+        simulationRef.current.onMergedChange = (ratio) => sound.setMergedRatio(ratio);
       }
     } else if (simulationRef.current && !simulationRef.current.soundFeedback) {
       simulationRef.current.soundFeedback = (shape, pressure) => sound.update(shape, pressure);
-      simulationRef.current.onCrack = () => sound.triggerCrack();
+      simulationRef.current.onCrack = (count) => sound.triggerCrack(count);
+      simulationRef.current.onMergedChange = (ratio) => sound.setMergedRatio(ratio);
     }
   }, [effect]);
 
