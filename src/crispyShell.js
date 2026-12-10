@@ -400,15 +400,21 @@ export class CrispyShell {
           this.spawnCrumbs(cell.restCenter, contactNormal, falloff > 0.55 ? 3 : 2);
         }
       } else {
-        cell.damage = Math.min(1, cell.damage + dt * 1.65 * falloff * (0.4 + intensity));
-        // Subtle tangential slip along drag direction before flattening into dough
-        const slipGain = dt * 0.35 * falloff * (1 - cell.embed);
-        cell.slide[0] = Math.max(-0.14, Math.min(0.14, cell.slide[0] + tangent[0] * slipGain));
-        cell.slide[1] = Math.max(-0.08, Math.min(0.08, cell.slide[1] + tangent[1] * slipGain));
-        cell.slide[2] = Math.max(-0.14, Math.min(0.14, cell.slide[2] + tangent[2] * slipGain));
+        cell.damage = Math.min(1, cell.damage + dt * 1.45 * falloff * (0.4 + intensity));
+        const dragSpeed = Math.hypot(tangent[0], tangent[1], tangent[2]);
+        // Only actual tangential dragging/kneading gradually presses shards partway into the dough.
+        // A pure vertical press cracks and sinks the shell together with the dough without vanishing.
+        if (dragSpeed > 0.06) {
+          const dragFactor = Math.min(1, dragSpeed * 1.8);
+          const slipGain = dt * 0.28 * falloff * (1 - cell.embed * 0.6);
+          cell.slide[0] = Math.max(-0.1, Math.min(0.1, cell.slide[0] + tangent[0] * slipGain));
+          cell.slide[1] = Math.max(-0.06, Math.min(0.06, cell.slide[1] + tangent[1] * slipGain));
+          cell.slide[2] = Math.max(-0.1, Math.min(0.1, cell.slide[2] + tangent[2] * slipGain));
 
-        if (cell.damage >= 0.45) {
-          cell.embed = Math.min(1, cell.embed + dt * 0.54 * falloff * (0.35 + intensity));
+          if (cell.damage >= 0.5) {
+            // Cap embed at 0.52 so shards stay visibly embedded on the surface and never vanish
+            cell.embed = Math.min(0.52, cell.embed + dt * 0.22 * falloff * dragFactor);
+          }
         }
       }
     }
@@ -489,41 +495,22 @@ export class CrispyShell {
       ncy /= nLen;
       ncz /= nLen;
 
-      if (embed >= 0.99) {
-        const hx = cx - ncx * 0.03;
-        const hy = cy - ncy * 0.03;
-        const hz = cz - ncz * 0.03;
-        for (let i = 0; i < count; i += 1) {
-          const o = (topStart + i) * 3;
-          out[o] = hx;
-          out[o + 1] = hy;
-          out[o + 2] = hz;
-        }
-        const wallVertCount = wallBindings.length / 2;
-        for (let i = 0; i < wallVertCount; i += 1) {
-          const o = (wallStart + i) * 3;
-          out[o] = hx;
-          out[o + 1] = hy;
-          out[o + 2] = hz;
-        }
-        continue;
-      }
-
       const intact = damage === 0 && hairline === 0;
       const smoothBlend = damage > 0 ? Math.min(1, damage * 2.2) : hairline * 0.55;
+      // Keep cracked shards solid and visible: slight gap on crack, gentle partial tuck-in on knead
       const shrink =
         damage > 0
-          ? 0.095 * damage + 0.64 * embed
+          ? 0.078 * damage + 0.16 * embed
           : hairline > 0
-            ? 0.026 * hairline
+            ? 0.024 * hairline
             : 0;
       const keep = 1 - shrink;
-      const tiltAngle = damage > 0 ? damage * (1 - embed) * cell.maxTilt : 0;
+      const tiltAngle = damage > 0 ? damage * (1 - embed * 0.75) * cell.maxTilt : 0;
       const topH =
         damage > 0
-          ? SHELL_THICKNESS * (1 - 0.88 * embed) + 0.015 * damage * (1 - embed) - 0.022 * embed
+          ? SHELL_THICKNESS * (1 - 0.52 * embed) + 0.01 * damage * (1 - embed)
           : SHELL_THICKNESS + 0.004 * hairline;
-      const botH = damage > 0 ? SHELL_EMBED_BASE - 0.024 * embed : SHELL_EMBED_BASE;
+      const botH = damage > 0 ? SHELL_EMBED_BASE - 0.008 * embed : SHELL_EMBED_BASE;
 
       let ax = cell.tiltAxisSeed[0];
       let ay = cell.tiltAxisSeed[1];
