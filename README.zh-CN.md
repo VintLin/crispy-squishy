@@ -28,7 +28,7 @@
 
 ## 核心功能
 
-- **6 款程序化 3D 造型**：冰糖方块（Sugar Cube）、莓果糖滴（Berry Drop）、芝士脆角（Cheese Wedge）、芋泥糯团（Taro Puff）、焦糖布蕾（Caramel Pudding）与奶油猫爪（Kitty Paw）。
+- **9 款程序化 3D 造型**：冰糖方块（Sugar Cube）、莓果糖滴（Berry Drop）、芝士脆角（Cheese Wedge）、芋泥糯团（Taro Puff）、焦糖布蕾（Caramel Pudding）、奶油猫爪（Kitty Paw）、软糖番茄（Tomato）、蜜桃虾仁（Shrimp）与荷包蛋（Fried Egg）。
 - **3 种材质形态**：
   - **脆壳（Crispy）**：有厚度的 3D Voronoi 糖衣外壳，支持细裂纹、崩裂断口、落桌脆片与塑性下陷。
   - **细闪（Sparkle）**：柔光慢回弹软体，表面星形闪粉随形变贴合移动。

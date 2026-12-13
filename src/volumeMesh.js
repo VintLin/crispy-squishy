@@ -17,6 +17,9 @@ const SHAPE_SCALE = {
   "cheese-wedge": [1.06, 0.68, 0.96],
   "caramel-pudding": [0.98, 0.92, 0.98],
   "kitty-paw": [1.02, 0.92, 0.52],
+  tomato: [1.06, 0.96, 1.06],
+  shrimp: [1.0, 0.56, 1.0],
+  "fried-egg": [1.38, 0.36, 1.2],
 };
 
 const TET_PERMUTATIONS = [
@@ -81,6 +84,60 @@ export function mapShapePoint(x, y, z, r, shape = "sugar-cube") {
       bx * (0.8 + 0.2 * t) * bevel * r[0],
       (by + 0.44 * toes * t ** 5 + 1) * bevel * r[1] + 0.04,
       z * r[2] * Math.sqrt(Math.max(0.15, 1 - 0.55 * rho * rho)),
+    ];
+  }
+
+  if (shape === "tomato") {
+    const angle = Math.atan2(sz, sx);
+    const rho = Math.hypot(sx, sz);
+    const lobe = 1 + 0.045 * Math.cos(5 * angle) * Math.min(1, rho * 1.4) * (1 - 0.35 * sy * sy);
+    const topDimple = 0.22 * Math.exp(-(rho * rho) / 0.14) * Math.max(0, sy) ** 2;
+    const botDimple = 0.05 * Math.exp(-(rho * rho) / 0.12) * Math.max(0, -sy) ** 2;
+    const py = sy - topDimple + botDimple;
+    return [
+      sx * r[0] * lobe,
+      (py + 1) * r[1] + 0.04,
+      sz * r[2] * lobe,
+    ];
+  }
+
+  if (shape === "shrimp") {
+    // Diffeomorphic C-curved shrimp: planar cross-sections swept along a circular arc
+    // Plump head (x = -1) tapering smoothly to tail (x = +1)
+    const s = (x + 1) / 2;
+    const py = y * Math.sqrt(Math.max(0, 1 - (z * z) / 2));
+    const pz = z * Math.sqrt(Math.max(0, 1 - (y * y) / 2));
+    const cap = Math.sqrt(Math.max(0.28, 1 - 0.68 * x * x));
+    const taper = (1.14 - 0.56 * Math.pow(s, 1.25)) * cap;
+    const segRipple = 1 + 0.03 * Math.cos(s * Math.PI * 8);
+    const scaleSec = taper * segRipple;
+    const theta = x * 1.08;
+    const arcRadius = 1.12;
+    const crossZ = 0.42 * scaleSec;
+    const rad = arcRadius + pz * crossZ;
+    return [
+      rad * Math.sin(theta),
+      (py * scaleSec + 1.05) * r[1] + 0.04,
+      rad * Math.cos(theta) - arcRadius * 0.55,
+    ];
+  }
+
+  if (shape === "fried-egg") {
+    const px = x * Math.sqrt(Math.max(0, 1 - (z * z) / 2));
+    const pz = z * Math.sqrt(Math.max(0, 1 - (x * x) / 2));
+    const rho = Math.hypot(px, pz);
+    const angle = Math.atan2(pz, px);
+    const edgeWave =
+      1 +
+      (0.08 * Math.sin(3 * angle + 0.5) + 0.04 * Math.cos(5 * angle - 0.8)) *
+        Math.min(1, rho * 1.1);
+    const t = (y + 1) / 2;
+    const yolkDome = 1.45 * Math.exp(-(rho * rho) / 0.17) * t ** 3;
+    const thickness = Math.sqrt(Math.max(0.22, 1 - 0.52 * rho * rho));
+    return [
+      px * r[0] * edgeWave,
+      (y * thickness + yolkDome + 1.02) * r[1] + 0.04,
+      pz * r[2] * edgeWave,
     ];
   }
 

@@ -99,7 +99,7 @@ function createWaxMicroTextures() {
 }
 
 export class CrispyShell {
-  constructor(surface, shellHex, doughHex, fractureHex, envMap = null) {
+  constructor(surface, shellHex, doughHex, fractureHex, envMap = null, colorAt = null) {
     this.surface = surface;
     this.envMap = envMap;
     this.shellColor = new THREE.Color(shellHex);
@@ -110,6 +110,22 @@ export class CrispyShell {
     // Stress-whitened glaze color right along incipient cracks
     this.whitenColor = this.shellColor.clone().lerp(new THREE.Color("#ffffff"), 0.62);
     this.creviceColor = this.doughColor.clone().multiplyScalar(0.82);
+
+    this.baseVertColors = null;
+    if (typeof colorAt === "function") {
+      const vertCount = surface.rest.length / 3;
+      this.baseVertColors = new Float32Array(vertCount * 3);
+      const tmp = new THREE.Color();
+      for (let v = 0; v < vertCount; v += 1) {
+        const lx = surface.logical[v * 3];
+        const ly = surface.logical[v * 3 + 1];
+        const lz = surface.logical[v * 3 + 2];
+        colorAt(lx, ly, lz, tmp);
+        this.baseVertColors[v * 3] = tmp.r;
+        this.baseVertColors[v * 3 + 1] = tmp.g;
+        this.baseVertColors[v * 3 + 2] = tmp.b;
+      }
+    }
 
     this.textures = createWaxMicroTextures();
     this.group = new THREE.Group();
@@ -313,7 +329,15 @@ export class CrispyShell {
         rcy += y;
         rcz += z;
         outPositions.push(x, y, z);
-        outColors.push(this.shellColor.r, this.shellColor.g, this.shellColor.b);
+        if (this.baseVertColors) {
+          outColors.push(
+            this.baseVertColors[orig * 3],
+            this.baseVertColors[orig * 3 + 1],
+            this.baseVertColors[orig * 3 + 2]
+          );
+        } else {
+          outColors.push(this.shellColor.r, this.shellColor.g, this.shellColor.b);
+        }
         const [uCoord, vCoord] = uvOf(orig);
         outUvs.push(uCoord, vCoord);
         topBindings.push(orig);
@@ -702,20 +726,35 @@ export class CrispyShell {
 
       // Stress whitening along crack boundaries
       if (shellColors) {
-        const sr = this.shellColor.r;
-        const sg = this.shellColor.g;
-        const sb = this.shellColor.b;
-        const wr = this.whitenColor.r;
-        const wg = this.whitenColor.g;
-        const wb = this.whitenColor.b;
         const edgeWhite = Math.min(1, hairline * 0.65 + damage * 0.35);
         const bodyWhite = damage * 0.12;
-        for (let i = 0; i < count; i += 1) {
-          const w = topIsEdge[i] ? edgeWhite : bodyWhite;
-          const o = (topStart + i) * 3;
-          shellColors[o] = sr + (wr - sr) * w;
-          shellColors[o + 1] = sg + (wg - sg) * w;
-          shellColors[o + 2] = sb + (wb - sb) * w;
+        if (this.baseVertColors) {
+          for (let i = 0; i < count; i += 1) {
+            const w = topIsEdge[i] ? edgeWhite : bodyWhite;
+            const orig = topBindings[i] * 3;
+            const sr = this.baseVertColors[orig];
+            const sg = this.baseVertColors[orig + 1];
+            const sb = this.baseVertColors[orig + 2];
+            const o = (topStart + i) * 3;
+            const mix = w * 0.62;
+            shellColors[o] = sr + (1 - sr) * mix;
+            shellColors[o + 1] = sg + (1 - sg) * mix;
+            shellColors[o + 2] = sb + (1 - sb) * mix;
+          }
+        } else {
+          const sr = this.shellColor.r;
+          const sg = this.shellColor.g;
+          const sb = this.shellColor.b;
+          const wr = this.whitenColor.r;
+          const wg = this.whitenColor.g;
+          const wb = this.whitenColor.b;
+          for (let i = 0; i < count; i += 1) {
+            const w = topIsEdge[i] ? edgeWhite : bodyWhite;
+            const o = (topStart + i) * 3;
+            shellColors[o] = sr + (wr - sr) * w;
+            shellColors[o + 1] = sg + (wg - sg) * w;
+            shellColors[o + 2] = sb + (wb - sb) * w;
+          }
         }
       }
 

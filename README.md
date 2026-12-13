@@ -28,7 +28,7 @@ Try the interactive 3D simulator live at **[`vintlin.com/crispy-squishy/`](https
 
 ## Features
 
-- **6 Procedural 3D Shapes**: Sugar Cube (`冰糖方块`), Berry Drop (`莓果糖滴`), Cheese Wedge (`芝士脆角`), Taro Puff (`芋泥糯团`), Caramel Pudding (`焦糖布蕾`), and Kitty Paw (`奶油猫爪`).
+- **9 Procedural 3D Shapes**: Sugar Cube (`冰糖方块`), Berry Drop (`莓果糖滴`), Cheese Wedge (`芝士脆角`), Taro Puff (`芋泥糯团`), Caramel Pudding (`焦糖布蕾`), Kitty Paw (`奶油猫爪`), Tomato (`软糖番茄`), Shrimp (`蜜桃虾仁`), and Fried Egg (`荷包蛋`).
 - **3 Tactile Surface Modes**:
   - **Crispy (`脆壳`)**: Glossy 3D extruded Voronoi glaze that cracks, sheds tumbling chips, and sinks plastically with the soft inner dough.
   - **Sparkle (`细闪`)**: Slow-rebound matte body with surface-bound star sparkles that ride the deformation.

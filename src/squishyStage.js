@@ -4,7 +4,7 @@ import { DEFAULT_PHYSICS_SPEC, compilePhysicsSpec } from "./catalog";
 import { CrispyShell } from "./crispyShell";
 import { InnerCharms } from "./innerCharms";
 import { SurfaceFX } from "./surfaceFX";
-import { createEmbeddedSurface, embedSurface, surfacePoint } from "./volumeMesh";
+import { createEmbeddedSurface, embedSurface, facePoint, surfacePoint } from "./volumeMesh";
 import {
   FIXED_DT,
   FixedClock,
@@ -14,6 +14,79 @@ import {
   standardContact,
   sustainedPressureAt,
 } from "./xpbdSolver";
+
+function smoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+function getShapeColorFn(shape) {
+  if (shape === "shrimp") {
+    const coral = new THREE.Color("#f35b36");
+    const cream = new THREE.Color("#fff3e4");
+    const tailRed = new THREE.Color("#e9472c");
+    return (lx, ly, lz, out) => {
+      // Alternating cooked-shrimp red/coral and creamy-white bands along spine (lx)
+      const wave = Math.sin((lx + 0.18) * Math.PI * 3.5);
+      const band = smoothstep(-0.22, 0.22, wave);
+      // Belly (inner curve, lz < 0) stays slightly paler creamy-white; back & tail richer coral-red
+      const dorsal = smoothstep(-0.45, 0.45, lz);
+      const tailTint = smoothstep(0.55, 0.96, lx);
+      const redWeight = Math.min(1, band * (0.68 + 0.32 * dorsal) + tailTint * 0.55);
+      out.copy(cream).lerp(coral, redWeight);
+      if (tailTint > 0.01) {
+        out.lerp(tailRed, tailTint * 0.45);
+      }
+      return out;
+    };
+  }
+
+  if (shape === "fried-egg") {
+    const white = new THREE.Color("#fdf6e4");
+    const rim = new THREE.Color("#e8bf74");
+    const yolk = new THREE.Color("#ff9b0a");
+    const yolkCenter = new THREE.Color("#ff7b00");
+    return (lx, ly, lz, out) => {
+      const r = Math.hypot(lx, lz);
+      const isTop = smoothstep(-0.04, 0.18, ly);
+      const yolkMask = (1 - smoothstep(0.35, 0.43, r)) * isTop;
+      const yolkCore = (1 - smoothstep(0.0, 0.28, r)) * yolkMask;
+      const rimMask = smoothstep(0.72, 1.02, r);
+      out.copy(white).lerp(rim, rimMask * 0.55);
+      if (yolkMask > 0.001) {
+        out.lerp(yolk, yolkMask);
+        out.lerp(yolkCenter, yolkCore * 0.48);
+      }
+      return out;
+    };
+  }
+
+  return null;
+}
+
+function sampleSurfaceAnchor(binding, positions, normals) {
+  let px = 0;
+  let py = 0;
+  let pz = 0;
+  let nx = 0;
+  let ny = 0;
+  let nz = 0;
+  for (let k = 0; k < 3; k += 1) {
+    const idx = binding.nodes[k] * 3;
+    const w = binding.weights[k];
+    px += positions[idx] * w;
+    py += positions[idx + 1] * w;
+    pz += positions[idx + 2] * w;
+    nx += normals[idx] * w;
+    ny += normals[idx + 1] * w;
+    nz += normals[idx + 2] * w;
+  }
+  const nLen = Math.hypot(nx, ny, nz) || 1;
+  return {
+    pos: new THREE.Vector3(px, py, pz),
+    normal: new THREE.Vector3(nx / nLen, ny / nLen, nz / nLen),
+  };
+}
 
 function createMinimalGlassPlinthTexture() {
   const canvas = document.createElement("canvas");
@@ -65,6 +138,7 @@ export class SquishyStage {
     this.surfaceFX = undefined;
     this.crispyShell = undefined;
     this.innerCharms = undefined;
+    this.foodDetails = undefined;
     this.clock = new FixedClock();
     this.raycaster = new THREE.Raycaster();
     this.angle = 0.38;
@@ -126,6 +200,7 @@ export class SquishyStage {
     this.rebuildCrispyShell();
     this.rebuildInnerCharms();
     this.rebuildSurfaceFX();
+    this.rebuildFoodDetails();
     this.updateMaterial();
     this.updateCamera();
     this.refreshSurface(0);
@@ -329,6 +404,7 @@ export class SquishyStage {
     this.rebuildCrispyShell();
     this.rebuildInnerCharms();
     this.rebuildSurfaceFX();
+    this.rebuildFoodDetails();
   }
 
   rebuildInnerCharms() {
@@ -355,7 +431,8 @@ export class SquishyStage {
       this.item.crispyShellColor ?? this.item.color,
       this.item.crispyDoughColor ?? "#d6f5ff",
       this.item.crispyFractureColor,
-      this.ensureEnvironment()
+      this.ensureEnvironment(),
+      getShapeColorFn(this.item.shape)
     );
     this.scene.add(this.crispyShell.group);
   }
@@ -376,6 +453,148 @@ export class SquishyStage {
       this.geometry.getAttribute("position").array,
       this.geometry.getAttribute("normal").array
     );
+  }
+
+  rebuildFoodDetails() {
+    if (this.foodDetails) {
+      this.scene.remove(this.foodDetails);
+      this.foodDetails.traverse((object) => {
+        object.geometry?.dispose();
+        if (Array.isArray(object.material)) {
+          object.material.forEach((material) => material.dispose());
+        } else {
+          object.material?.dispose();
+        }
+      });
+      this.foodDetails = undefined;
+    }
+    this.foodAnchor = null;
+
+    if (!["tomato", "shrimp"].includes(this.item.shape)) return;
+
+    this.foodDetails = new THREE.Group();
+    this.foodDetails.renderOrder = 4;
+    this.scene.add(this.foodDetails);
+
+    if (this.item.shape === "tomato") {
+      this.foodAnchor = facePoint(this.surface, 1, 1, 0, 0);
+
+      const leafMat = new THREE.MeshPhysicalMaterial({
+        color: "#43a148",
+        roughness: 0.48,
+        clearcoat: 0.22,
+        clearcoatRoughness: 0.35,
+      });
+      const stemMat = new THREE.MeshPhysicalMaterial({
+        color: "#36853c",
+        roughness: 0.56,
+        clearcoat: 0.18,
+      });
+
+      // 5 graceful curved calyx sepals radiating from the top dimple
+      const leafShape = new THREE.Shape();
+      leafShape.moveTo(0, 0);
+      leafShape.quadraticCurveTo(0.085, 0.11, 0.055, 0.28);
+      leafShape.quadraticCurveTo(0.015, 0.38, 0, 0.44);
+      leafShape.quadraticCurveTo(-0.015, 0.38, -0.055, 0.28);
+      leafShape.quadraticCurveTo(-0.085, 0.11, 0, 0);
+
+      const leafGeo = new THREE.ExtrudeGeometry(leafShape, {
+        depth: 0.028,
+        bevelEnabled: true,
+        bevelSegments: 2,
+        steps: 3,
+        bevelSize: 0.012,
+        bevelThickness: 0.012,
+      });
+      // Bend each leaf slightly downward along its length so it hugs the tomato shoulder
+      const lPos = leafGeo.getAttribute("position");
+      for (let i = 0; i < lPos.count; i += 1) {
+        const y = lPos.getY(i);
+        const z = lPos.getZ(i);
+        lPos.setZ(i, z - y * y * 0.48);
+      }
+      leafGeo.computeVertexNormals();
+
+      for (let i = 0; i < 5; i += 1) {
+        const angle = (i / 5) * Math.PI * 2 + 0.2;
+        const pivot = new THREE.Group();
+        pivot.rotation.y = angle;
+        const leaf = new THREE.Mesh(leafGeo, leafMat);
+        leaf.rotation.x = Math.PI / 2 - 0.06;
+        leaf.position.set(0, 0.055, 0.01);
+        leaf.castShadow = true;
+        leaf.receiveShadow = true;
+        pivot.add(leaf);
+        this.foodDetails.add(pivot);
+      }
+
+      // Organic slightly curved green stem rising from center of calyx
+      const stemCurve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(0, -0.02, 0),
+        new THREE.Vector3(0.03, 0.14, -0.01),
+        new THREE.Vector3(0.09, 0.28, -0.03)
+      );
+      const stemGeo = new THREE.TubeGeometry(stemCurve, 12, 0.048, 10, false);
+      const stem = new THREE.Mesh(stemGeo, stemMat);
+      stem.castShadow = true;
+      this.foodDetails.add(stem);
+
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), stemMat);
+      cap.position.set(0.09, 0.28, -0.03);
+      this.foodDetails.add(cap);
+    }
+
+    if (this.item.shape === "shrimp") {
+      this.foodAnchor = facePoint(this.surface, 0, 1, 0, 0);
+
+      const finMat = new THREE.MeshPhysicalMaterial({
+        color: "#e84a2d",
+        roughness: 0.32,
+        clearcoat: 0.45,
+        clearcoatRoughness: 0.2,
+      });
+
+      // Cute twin shrimp tail-fin petals anchored to the tail tip
+      const finShape = new THREE.Shape();
+      finShape.moveTo(0, 0);
+      finShape.quadraticCurveTo(0.11, 0.09, 0.09, 0.26);
+      finShape.quadraticCurveTo(0.03, 0.34, 0, 0.36);
+      finShape.quadraticCurveTo(-0.03, 0.34, -0.09, 0.26);
+      finShape.quadraticCurveTo(-0.11, 0.09, 0, 0);
+
+      const finGeo = new THREE.ExtrudeGeometry(finShape, {
+        depth: 0.032,
+        bevelEnabled: true,
+        bevelSegments: 2,
+        steps: 1,
+        bevelSize: 0.014,
+        bevelThickness: 0.014,
+      });
+      finGeo.center();
+
+      for (const side of [-1, 1]) {
+        const fin = new THREE.Mesh(finGeo, finMat);
+        fin.position.set(side * 0.12, 0.13, 0);
+        fin.rotation.z = -side * 0.42;
+        fin.rotation.x = 0.22;
+        fin.castShadow = true;
+        fin.receiveShadow = true;
+        this.foodDetails.add(fin);
+      }
+    }
+
+    this.updateFoodDetails();
+  }
+
+  updateFoodDetails() {
+    if (!this.foodDetails || !this.foodAnchor) return;
+    const posArr = this.geometry.getAttribute("position").array;
+    const normArr = this.geometry.getAttribute("normal").array;
+    const { pos, normal } = sampleSurfaceAnchor(this.foodAnchor, posArr, normArr);
+    const offset = this.crispyShell ? 0.048 : 0.004;
+    this.foodDetails.position.copy(pos).addScaledVector(normal, offset);
+    this.foodDetails.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
   }
 
   ensureEnvironment() {
@@ -417,11 +636,30 @@ export class SquishyStage {
       m.envMapIntensity = hasInclusion ? 0.55 : 0.18;
     } else {
       this.mesh.receiveShadow = true;
-      m.vertexColors = false;
+      const colorFn = getShapeColorFn(this.item.shape);
+      if (colorFn) {
+        const colorAttr = this.geometry.getAttribute("color");
+        const vCount = this.surface.rest.length / 3;
+        const tmp = new THREE.Color();
+        for (let v = 0; v < vCount; v += 1) {
+          colorFn(
+            this.surface.logical[v * 3],
+            this.surface.logical[v * 3 + 1],
+            this.surface.logical[v * 3 + 2],
+            tmp
+          );
+          colorAttr.setXYZ(v, tmp.r, tmp.g, tmp.b);
+        }
+        colorAttr.needsUpdate = true;
+        m.vertexColors = true;
+        m.color.set("#ffffff");
+      } else {
+        m.vertexColors = false;
+        m.color.set(this.spec.color);
+      }
       m.emissive.set("#000000");
       m.emissiveIntensity = 0;
       m.bumpMap = null;
-      m.color.set(this.spec.color);
       // In Sparkle mode with an inclusion, give soft milky-jelly translucency so charms peek through
       const jellySparkle = sparkle && hasInclusion;
       m.roughness = glass ? 0.09 : jellySparkle ? 0.22 : sparkle ? 0.4 : compilePhysicsSpec(this.spec).roughness;
@@ -609,6 +847,7 @@ export class SquishyStage {
 
     this.innerCharms?.update(this.body.positions, dt, this.getBeadContactInfo());
     this.surfaceFX?.update(posAttr.array, normArr);
+    this.updateFoodDetails();
   }
 
   update(elapsedSeconds) {
@@ -714,6 +953,16 @@ export class SquishyStage {
     this.innerCharms?.dispose();
     this.clayBumpTexture?.dispose();
     this.surfaceFX?.dispose();
+    if (this.foodDetails) {
+      this.foodDetails.traverse((object) => {
+        object.geometry?.dispose();
+        if (Array.isArray(object.material)) {
+          object.material.forEach((material) => material.dispose());
+        } else {
+          object.material?.dispose();
+        }
+      });
+    }
     this.environment?.dispose();
     this.shadowFloor.geometry.dispose();
     this.shadowFloor.material.dispose();

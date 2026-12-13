@@ -344,6 +344,116 @@ export function ShapeGlyph({ id }) {
     );
   }
 
+  if (id === "tomato") {
+    return (
+      <svg
+        viewBox="0 0 28 28"
+        aria-hidden="true"
+        className="shape-thumbnail shape-glyph-tomato"
+        fill="none"
+      >
+        <path
+          className="glyph-fill glyph-outline"
+          d="M14 7.1 C9.1 5.6 5.3 8.9 5.4 14.3 C5.5 19.8 9.1 23.1 14 23.1 C18.9 23.1 22.5 19.8 22.6 14.3 C22.7 8.9 18.9 5.6 14 7.1 Z"
+          strokeWidth={1.25}
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          className="glyph-accent"
+          d="M14 7.2 C12.1 7.0 10.7 8.0 9.6 9.0 C11.2 9.2 12.3 9.8 14 10.2 C15.7 9.8 16.8 9.2 18.4 9.0 C17.3 8.0 15.9 7.0 14 7.2 Z"
+        />
+        <path
+          className="glyph-highlight"
+          d="M9.2 13.0 C9.0 15.8 10.2 18.1 12.0 19.0"
+          strokeWidth={1.1}
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          className="glyph-detail"
+          d="M14 7.5 L14 4.7 M14 5.3 L11.7 4.3 M14 5.3 L16.3 4.3"
+          strokeWidth={1}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+    );
+  }
+
+  if (id === "shrimp") {
+    return (
+      <svg
+        viewBox="0 0 28 28"
+        aria-hidden="true"
+        className="shape-thumbnail shape-glyph-shrimp"
+        fill="none"
+      >
+        <path
+          className="glyph-fill glyph-outline"
+          d="M5.0 15.8 C6.2 9.0 12.1 6.1 17.6 8.1 C21.9 9.6 23.0 13.2 21.2 16.8 C19.6 20.0 15.4 21.7 11.7 20.2 C9.7 19.4 8.5 17.8 7.7 16.5 L5.0 18.8 L5.9 14.8 Z"
+          strokeWidth={1.25}
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          className="glyph-accent"
+          d="M8.0 15.8 C10.3 10.7 15.4 9.4 19.5 11.3 C20.7 11.9 21.4 12.8 21.5 13.7 C18.6 12.5 15.6 12.3 13.0 13.6 C11.2 14.5 10.0 15.6 8.0 15.8 Z"
+        />
+        <path
+          className="glyph-detail"
+          d="M11.0 11.0 L11.6 18.7 M14.1 9.5 L14.5 19.4 M17.2 9.8 L17.3 18.5"
+          strokeWidth={0.8}
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          className="glyph-highlight"
+          d="M10.0 13.0 C12.1 10.8 14.7 10.1 16.8 10.5"
+          strokeWidth={1.1}
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
+        <circle className="glyph-ink-fill" cx="19.2" cy="10.6" r="0.75" />
+      </svg>
+    );
+  }
+
+  if (id === "fried-egg") {
+    return (
+      <svg
+        viewBox="0 0 28 28"
+        aria-hidden="true"
+        className="shape-thumbnail shape-glyph-egg"
+        fill="none"
+      >
+        <path
+          className="glyph-fill glyph-outline"
+          d="M5.0 15.8 C4.1 12.6 6.4 10.2 9.4 9.7 C10.0 6.6 13.3 5.1 16.0 6.2 C18.2 5.6 21.7 7.4 21.2 10.4 C24.1 11.7 24.0 15.7 21.6 17.4 C21.0 20.5 17.8 22.4 14.8 21.5 C11.9 23.0 8.7 21.4 8.0 19.3 C6.2 19.0 5.2 17.7 5.0 15.8 Z"
+          strokeWidth={1.25}
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+        <circle className="glyph-yolk" cx="14.6" cy="14.3" r="3.55" />
+        <path
+          className="glyph-highlight"
+          d="M12.8 12.6 C13.5 11.8 14.5 11.6 15.4 11.9"
+          strokeWidth={1}
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          className="glyph-detail"
+          d="M7.0 14.0 C7.4 12.5 8.3 11.7 9.5 11.4"
+          strokeWidth={0.95}
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+    );
+  }
+
   /* taro-puff (default fallback) */
   return (
     <svg

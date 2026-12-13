@@ -69,6 +69,15 @@
   --mac-violet-fill: #f5f3ff;
   --mac-violet-strong: #ede9fe;
   --mac-violet-deep: #ddd6fe;
+  --mac-tomato-fill: #fff1ed;
+  --mac-tomato-strong: #ffe0d8;
+  --mac-tomato-deep: #ffc2b6;
+  --mac-shrimp-fill: #fff1e8;
+  --mac-shrimp-strong: #ffe0cd;
+  --mac-shrimp-deep: #ffc3a8;
+  --mac-egg-fill: #fffdf1;
+  --mac-egg-strong: #fff4c2;
+  --mac-egg-deep: #ffe78c;
 
   color-scheme: light;
   font-family: var(--font-sans);
@@ -119,6 +128,15 @@ html.dark,
   --mac-violet-fill: rgba(167, 139, 250, 0.14);
   --mac-violet-strong: rgba(167, 139, 250, 0.23);
   --mac-violet-deep: rgba(167, 139, 250, 0.33);
+  --mac-tomato-fill: rgba(239, 107, 94, 0.14);
+  --mac-tomato-strong: rgba(239, 107, 94, 0.24);
+  --mac-tomato-deep: rgba(239, 107, 94, 0.34);
+  --mac-shrimp-fill: rgba(242, 155, 121, 0.14);
+  --mac-shrimp-strong: rgba(242, 155, 121, 0.24);
+  --mac-shrimp-deep: rgba(242, 155, 121, 0.34);
+  --mac-egg-fill: rgba(255, 229, 132, 0.14);
+  --mac-egg-strong: rgba(255, 229, 132, 0.24);
+  --mac-egg-deep: rgba(255, 229, 132, 0.34);
 
   color-scheme: dark;
 }
@@ -337,6 +355,21 @@ a:focus-visible,
   --glyph-accent: var(--mac-violet-strong);
 }
 
+.shape-glyph-tomato {
+  --glyph-fill: var(--mac-tomato-fill);
+  --glyph-accent: var(--mac-tomato-strong);
+}
+
+.shape-glyph-shrimp {
+  --glyph-fill: var(--mac-shrimp-fill);
+  --glyph-accent: var(--mac-shrimp-strong);
+}
+
+.shape-glyph-egg {
+  --glyph-fill: var(--mac-egg-fill);
+  --glyph-accent: var(--mac-egg-strong);
+}
+
 .shape-option:hover .shape-thumbnail {
   --glyph-ink: color-mix(in srgb, var(--ink) 86%, transparent);
   --glyph-detail: color-mix(in srgb, var(--ink) 62%, transparent);
@@ -366,6 +399,21 @@ a:focus-visible,
 .shape-option.is-selected .shape-glyph-violet {
   --glyph-fill: var(--mac-violet-strong);
   --glyph-accent: var(--mac-violet-deep);
+}
+
+.shape-option.is-selected .shape-glyph-tomato {
+  --glyph-fill: var(--mac-tomato-strong);
+  --glyph-accent: var(--mac-tomato-deep);
+}
+
+.shape-option.is-selected .shape-glyph-shrimp {
+  --glyph-fill: var(--mac-shrimp-strong);
+  --glyph-accent: var(--mac-shrimp-deep);
+}
+
+.shape-option.is-selected .shape-glyph-egg {
+  --glyph-fill: var(--mac-egg-strong);
+  --glyph-accent: var(--mac-egg-deep);
 }
 
 .shape-thumbnail .glyph-fill {
@@ -404,6 +452,13 @@ a:focus-visible,
 
 .shape-thumbnail .glyph-blush {
   fill: var(--glyph-blush);
+}
+
+.shape-thumbnail .glyph-yolk {
+  fill: #f7b934;
+  stroke: color-mix(in srgb, #a86e16 72%, transparent);
+  stroke-width: 0.8px;
+  vector-effect: non-scaling-stroke;
 }
 
 .shape-thumbnail .glyph-ink-fill {
@@ -551,7 +606,7 @@ a:focus-visible,
 
   .shape-picker {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(9, minmax(0, 1fr));
     gap: 4px;
     width: 100%;
     padding-bottom: 6px;
