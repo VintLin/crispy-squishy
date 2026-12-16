@@ -187,19 +187,20 @@ export class SoundEngine {
     if (pressed && now < this.nextPulse) return;
 
     const intensity = Math.min(1, Math.max(0, pressure));
+    const tactileGain = 0.82 + intensity * 0.18;
     if (this.mode === "crispy") {
-      this.playSoftSquish(intensity, released);
+      this.playSoftSquish(intensity * tactileGain, released);
       // Stage 3: granular shard-on-shard rustle while pressing/dragging cracked glaze
       if (pressed && Math.random() < 0.6) {
-        this.playCrackImpulse(0.008, 3200 + Math.random() * 2400, 0.14 * intensity, 0.026);
+        this.playCrackImpulse(0.008, 3200 + Math.random() * 2400, 0.11 * intensity * (1 + this.mergedRatio * 0.35), 0.026);
         if (Math.random() < 0.5) {
           this.playCrackImpulse(0.045, 3800 + Math.random() * 2000, 0.1 * intensity, 0.022);
         }
       }
       this.nextPulse = now + 0.2;
     } else {
-      this.playSoftSquish(intensity, released);
-      this.nextPulse = now + 0.28;
+      this.playSoftSquish(intensity * tactileGain, released);
+      this.nextPulse = now + 0.24;
     }
   }
 }

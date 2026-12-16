@@ -20,6 +20,11 @@ const SHAPE_SCALE = {
   tomato: [1.06, 0.96, 1.06],
   shrimp: [1.0, 0.56, 1.0],
   "fried-egg": [1.38, 0.36, 1.2],
+  "strawberry-mochi": [1.0, 1.06, 1.0],
+  croissant: [1.18, 0.72, 0.84],
+  macaron: [1.08, 0.72, 1.08],
+  chestnut: [0.96, 1.05, 0.9],
+  "jelly-bear": [0.86, 1.12, 0.62],
 };
 
 const TET_PERMUTATIONS = [
@@ -120,6 +125,51 @@ export function mapShapePoint(x, y, z, r, shape = "sugar-cube") {
       (py * scaleSec + 1.05) * r[1] + 0.04,
       rad * Math.cos(theta) - arcRadius * 0.55,
     ];
+  }
+
+  if (shape === "strawberry-mochi") {
+    const taper = 0.48 + 0.70 * ((sy + 1) / 2);
+    return [sx * r[0] * taper, (sy + 1) * r[1] + 0.04, sz * r[2] * taper];
+  }
+
+  if (shape === "croissant") {
+    // A tubular crescent with three distinct laminated puffs and tapered horns.
+    const theta = x * 1.28;
+    const arc = 0.92;
+    const lobe = 0.72 + 0.28 * (0.5 + 0.5 * Math.cos(3 * Math.PI * x));
+    const taper = 0.68 + 0.32 * (1 - x * x);
+    const section = 0.52 * lobe * taper;
+    const radial = arc + sz * section;
+    return [
+      radial * Math.sin(theta) * r[0],
+      (sy + 1) * section * r[1] + 0.04,
+      radial * Math.cos(theta) * r[2] - 0.42,
+    ];
+  }
+
+  if (shape === "macaron") {
+    // Two flattened shells separated by a visible cream sandwich band.
+    const ridges = 1 + 0.025 * Math.sin(Math.atan2(sz, sx) * 14);
+    const shellBulge = 0.055 * Math.exp(-((Math.abs(y) - 0.48) ** 2) / 0.08);
+    const band = 1 - 0.14 * Math.exp(-(y * y) / 0.04);
+    return [sx * r[0] * ridges * (1 + shellBulge), (sy * band + 1) * r[1] + 0.04, sz * r[2] * ridges * (1 + shellBulge)];
+  }
+
+  if (shape === "chestnut") {
+    // Broad glossy nut with a pointed cap and a flatter cut base.
+    const top = Math.max(0, sy);
+    const point = 1 - 0.38 * top * top;
+    const base = 1 - 0.10 * Math.max(0, -sy);
+    return [sx * r[0] * point * base, (sy + 0.24 * top * top - 0.04 * Math.max(0, -sy) + 1) * r[1] + 0.07, sz * r[2] * point * base];
+  }
+
+  if (shape === "jelly-bear") {
+    // Head, ears, shoulder and rounded belly stay legible in the low-res cage.
+    const earL = 0.6 * Math.exp(-(((sx + 0.54) ** 2 + (sy - 0.58) ** 2) / 0.06));
+    const earR = 0.6 * Math.exp(-(((sx - 0.54) ** 2 + (sy - 0.58) ** 2) / 0.06));
+    const ears = earL + earR;
+    const belly = 1 + 0.04 * Math.exp(-((sx * sx + (sy + 0.28) ** 2) / 0.28));
+    return [sx * r[0] * (1 + 0.10 * ears) * belly, (sy + 0.12 * ears + 1) * r[1] + 0.04, z * r[2] * (1 - 0.12 * Math.abs(sx))];
   }
 
   if (shape === "fried-egg") {

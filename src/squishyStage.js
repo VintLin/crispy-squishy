@@ -21,6 +21,25 @@ function smoothstep(edge0, edge1, x) {
 }
 
 function getShapeColorFn(shape) {
+  if (shape === "croissant") {
+    const golden = new THREE.Color("#d9822b");
+    const light = new THREE.Color("#ffd27a");
+    return (lx, ly, lz, out) => {
+      const layers = 0.5 + 0.5 * Math.cos((lx * 5.2 + lz * 1.4) * Math.PI);
+      out.copy(golden).lerp(light, 0.18 + layers * 0.18);
+      return out;
+    };
+  }
+
+  if (shape === "macaron") {
+    const shell = new THREE.Color("#b99af0");
+    const cream = new THREE.Color("#fff3df");
+    return (lx, ly, lz, out) => {
+      const filling = 1 - smoothstep(-0.18, 0.18, Math.abs(ly));
+      out.copy(shell).lerp(cream, filling * 0.82);
+      return out;
+    };
+  }
   if (shape === "shrimp") {
     const coral = new THREE.Color("#f35b36");
     const cream = new THREE.Color("#fff3e4");
@@ -470,11 +489,61 @@ export class SquishyStage {
     }
     this.foodAnchor = null;
 
-    if (!["tomato", "shrimp"].includes(this.item.shape)) return;
+    if (!["tomato", "shrimp", "strawberry-mochi", "chestnut", "jelly-bear"].includes(this.item.shape)) return;
 
     this.foodDetails = new THREE.Group();
     this.foodDetails.renderOrder = 4;
     this.scene.add(this.foodDetails);
+
+    if (this.item.shape === "strawberry-mochi") {
+      this.foodAnchor = facePoint(this.surface, 1, 1, 0, 0);
+      const leafMat = new THREE.MeshPhysicalMaterial({ color: "#43a653", roughness: 0.5, clearcoat: 0.2 });
+      const leafGeo = new THREE.SphereGeometry(0.13, 12, 8);
+      for (let i = 0; i < 5; i += 1) {
+        const leaf = new THREE.Mesh(leafGeo, leafMat);
+        const angle = (i / 5) * Math.PI * 2;
+        leaf.scale.set(0.55, 0.18, 1.2);
+        leaf.position.set(Math.cos(angle) * 0.11, 0.08, Math.sin(angle) * 0.11);
+        leaf.rotation.y = angle;
+        leaf.castShadow = true;
+        this.foodDetails.add(leaf);
+      }
+      const stem = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), leafMat);
+      stem.position.y = 0.08;
+      this.foodDetails.add(stem);
+    }
+
+    if (this.item.shape === "chestnut") {
+      this.foodAnchor = facePoint(this.surface, 1, 1, 0, 0);
+      const cutMat = new THREE.MeshPhysicalMaterial({ color: "#f3c17a", roughness: 0.68, clearcoat: 0.18 });
+      const cut = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 8), cutMat);
+      cut.scale.set(1.2, 0.14, 0.38);
+      cut.rotation.z = -0.12;
+      cut.position.set(0, 0.02, 0);
+      cut.castShadow = true;
+      this.foodDetails.add(cut);
+    }
+
+    if (this.item.shape === "jelly-bear") {
+      this.foodAnchor = facePoint(this.surface, 2, 1, 0, -0.04);
+      const earMat = new THREE.MeshPhysicalMaterial({ color: "#2d9d98", roughness: 0.3, transmission: 0.12, clearcoat: 0.3 });
+      const inkMat = new THREE.MeshBasicMaterial({ color: "#27535a" });
+      for (const x of [-0.24, 0.24]) {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), earMat);
+        ear.scale.set(0.9, 0.8, 0.45);
+        ear.position.set(x, 0.02, -0.52);
+        this.foodDetails.add(ear);
+      }
+      for (const x of [-0.105, 0.105]) {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 8), inkMat);
+        eye.position.set(x, 0.03, 0.035);
+        this.foodDetails.add(eye);
+      }
+      const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), new THREE.MeshPhysicalMaterial({ color: "#b5f0dd", roughness: 0.38 }));
+      muzzle.scale.set(1.25, 0.75, 0.32);
+      muzzle.position.set(0, -0.08, 0.03);
+      this.foodDetails.add(muzzle);
+    }
 
     if (this.item.shape === "tomato") {
       this.foodAnchor = facePoint(this.surface, 1, 1, 0, 0);

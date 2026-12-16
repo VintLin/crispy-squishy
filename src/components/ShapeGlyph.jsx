@@ -454,6 +454,16 @@ export function ShapeGlyph({ id }) {
     );
   }
 
+  // New tactile silhouettes share a clean pill glyph while their 3D bodies carry the detailed profile.
+  // strawberry-mochi, croissant, macaron, chestnut, jelly-bear
+  if (["strawberry-mochi", "croissant", "macaron", "chestnut", "jelly-bear"].includes(id)) {
+    return <svg viewBox="0 0 28 28" aria-hidden="true" className="shape-thumbnail shape-glyph-amber" fill="none">
+      <path className="glyph-fill glyph-outline" d={id === "croissant" ? "M4.5 15.8 C6.0 8.1 11.4 6.0 14.2 10.4 C17.0 6.0 22.0 8.1 23.5 15.8 C20.0 21.5 8.0 21.5 4.5 15.8 Z" : id === "jelly-bear" ? "M7 11 C5 5 10 4 12 8 C13 7 15 7 16 8 C18 4 23 5 21 11 C23 16 21 22 14 23 C7 22 5 16 7 11 Z" : "M5 15 C5 9 9 6 14 6 C19 6 23 9 23 15 C23 20 19 22 14 22 C9 22 5 20 5 15 Z"} strokeWidth={1.25} vectorEffect="non-scaling-stroke" />
+      <path className="glyph-highlight" d="M9 11 C11 8 14 8 16 9" strokeWidth={1.1} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      <path className="glyph-detail" d="M9 17 Q14 20 19 17" strokeWidth={0.9} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    </svg>;
+  }
+
   /* taro-puff (default fallback) */
   return (
     <svg

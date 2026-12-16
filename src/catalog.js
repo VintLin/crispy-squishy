@@ -107,6 +107,27 @@ export const SQUISHY_CATALOG = [
     crispyFractureColor: "#ffffff",
     hasFace: false,
   },
+
+  {
+    id: "strawberry-mochi", shape: "strawberry-mochi", name: "草莓大福", enName: "Strawberry Mochi",
+    note: "草莓脆壳包裹奶油麻薯，顶部有小绿叶", color: "#f56f78", crispyShellColor: "#ed5261", crispyDoughColor: "#fff0e8", crispyFractureColor: "#fff8f4", hasFace: false,
+  },
+  {
+    id: "croissant", shape: "croissant", name: "黄油可颂", enName: "Butter Croissant",
+    note: "金黄酥皮的弯月可颂，层层回弹", color: "#d98a32", crispyShellColor: "#c56e20", crispyDoughColor: "#ffe6a7", crispyFractureColor: "#fff5d8", hasFace: false,
+  },
+  {
+    id: "macaron", shape: "macaron", name: "云朵马卡龙", enName: "Cloud Macaron",
+    note: "粉蓝双层糖壳，夹着柔软奶油心", color: "#b9a7ef", crispyShellColor: "#a892e8", crispyDoughColor: "#fff0f7", crispyFractureColor: "#fffaff", hasFace: false,
+  },
+  {
+    id: "chestnut", shape: "chestnut", name: "糖炒栗子", enName: "Roasted Chestnut",
+    note: "暖棕亮面栗子，底部有自然开口", color: "#a9673f", crispyShellColor: "#8e4d2b", crispyDoughColor: "#f7d6a4", crispyFractureColor: "#fff0ca", hasFace: false,
+  },
+  {
+    id: "jelly-bear", shape: "jelly-bear", name: "果冻小熊", enName: "Jelly Bear",
+    note: "透明果味软糖小熊，耳朵和肚肚都能捏", color: "#56c8bd", crispyShellColor: "#35b7ad", crispyDoughColor: "#d8fff6", crispyFractureColor: "#effffb", hasFace: true,
+  },
 ];
 
 export const FINISH_MODES = [
