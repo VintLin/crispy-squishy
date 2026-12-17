@@ -454,14 +454,261 @@ export function ShapeGlyph({ id }) {
     );
   }
 
-  // New tactile silhouettes share a clean pill glyph while their 3D bodies carry the detailed profile.
-  // strawberry-mochi, croissant, macaron, chestnut, jelly-bear
-  if (["strawberry-mochi", "croissant", "macaron", "chestnut", "jelly-bear"].includes(id)) {
-    return <svg viewBox="0 0 28 28" aria-hidden="true" className="shape-thumbnail shape-glyph-amber" fill="none">
-      <path className="glyph-fill glyph-outline" d={id === "croissant" ? "M4.5 15.8 C6.0 8.1 11.4 6.0 14.2 10.4 C17.0 6.0 22.0 8.1 23.5 15.8 C20.0 21.5 8.0 21.5 4.5 15.8 Z" : id === "jelly-bear" ? "M7 11 C5 5 10 4 12 8 C13 7 15 7 16 8 C18 4 23 5 21 11 C23 16 21 22 14 23 C7 22 5 16 7 11 Z" : "M5 15 C5 9 9 6 14 6 C19 6 23 9 23 15 C23 20 19 22 14 22 C9 22 5 20 5 15 Z"} strokeWidth={1.25} vectorEffect="non-scaling-stroke" />
-      <path className="glyph-highlight" d="M9 11 C11 8 14 8 16 9" strokeWidth={1.1} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-      <path className="glyph-detail" d="M9 17 Q14 20 19 17" strokeWidth={0.9} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-    </svg>;
+  if (id === "strawberry-mochi") {
+    return (
+      <svg
+        viewBox="0 0 28 28"
+        aria-hidden="true"
+        className="shape-thumbnail shape-glyph-mochi"
+        fill="none"
+      >
+        {/* Plump snow-white mochi base */}
+        <path
+          className="glyph-fill"
+          d="M5.2 17.6 C5.2 13.4 8.0 11.4 14 11.4 C20.0 11.4 22.8 13.4 22.8 17.6 C22.8 21.4 19.3 23.0 14 23.0 C8.7 23.0 5.2 21.4 5.2 17.6 Z"
+        />
+        {/* Peeking juicy red strawberry dome on top */}
+        <path
+          className="glyph-accent"
+          d="M8.8 12.6 C9.2 8.2 11.4 5.4 14 5.2 C16.6 5.4 18.8 8.2 19.2 12.6 C17.5 13.6 10.5 13.6 8.8 12.6 Z"
+        />
+        {/* Soft collar curve separating mochi & berry */}
+        <path
+          className="glyph-detail"
+          d="M8.6 12.6 Q14 14.5 19.4 12.6"
+          strokeWidth={1.0}
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
+        {/* Tiny strawberry seeds */}
+        <circle className="glyph-highlight-fill" cx="12.2" cy="8.9" r="0.65" />
+        <circle className="glyph-highlight-fill" cx="15.8" cy="8.9" r="0.65" />
+        <circle className="glyph-highlight-fill" cx="14.0" cy="10.8" r="0.65" />
+        {/* Petite green leaves tucked at the rim */}
+        <path
+          className="glyph-detail"
+          d="M17.4 12.1 C19.2 10.6 21.0 10.8 21.8 11.9 M18.3 12.6 C19.9 12.0 21.1 12.6 21.6 13.7"
+          strokeWidth={1.0}
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
+        {/* Specular highlight on plump mochi */}
+        <path
+          className="glyph-highlight"
+          d="M8.1 16.5 C8.2 18.5 9.3 20.1 11.1 20.8"
+          strokeWidth={1.1}
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
+        {/* Outer silhouette */}
+        <path
+          className="glyph-outline"
+          d="M8.8 12.2 C9.2 8.0 11.4 5.4 14 5.2 C16.6 5.4 18.8 8.0 19.2 12.2 C21.5 13.1 22.8 14.9 22.8 17.6 C22.8 21.4 19.3 23.0 14 23.0 C8.7 23.0 5.2 21.4 5.2 17.6 C5.2 14.9 6.5 13.1 8.8 12.2 Z"
+          strokeWidth={1.25}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+    );
+  }
+
+  if (id === "croissant") {
+    return (
+      <svg
+        viewBox="0 0 28 28"
+        aria-hidden="true"
+        className="shape-thumbnail shape-glyph-croissant"
+        fill="none"
+      >
+        {/* Classic French crescent body: plump center arching down to tapered horns */}
+        <path
+          className="glyph-fill"
+          d="M4.2 19.4 C4.4 12.6 8.4 7.6 14 7.6 C19.6 7.6 23.6 12.6 23.8 19.4 C23.8 21.0 21.8 21.6 20.4 20.4 C19.0 19.1 17.4 17.2 14 17.2 C10.6 17.2 9.0 19.1 7.6 20.4 C6.2 21.6 4.2 21.0 4.2 19.4 Z"
+        />
+        {/* Golden toasted central roll shading */}
+        <path
+          className="glyph-accent"
+          d="M10.4 8.6 C11.6 7.9 12.8 7.6 14 7.6 C15.2 7.6 16.4 7.9 17.6 8.6 C17.1 12.0 16.4 15.2 15.8 17.3 C14.6 17.1 13.4 17.1 12.2 17.3 C11.6 15.2 10.9 12.0 10.4 8.6 Z"
+        />
+        {/* Layered spiral pastry fold creases */}
+        <path
+          className="glyph-detail"
+          d="M10.4 8.8 C11.1 11.8 11.7 14.8 12.1 17.2 M17.6 8.8 C16.9 11.8 16.3 14.8 15.9 17.2 M6.9 12.4 C8.2 14.3 9.2 16.4 9.5 18.6 M21.1 12.4 C19.8 14.3 18.8 16.4 18.5 18.6"
+          strokeWidth={1.0}
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
+        {/* Baked egg-wash highlight on center crown */}
+        <path
+          className="glyph-highlight"
+          d="M11.6 10.2 Q14 9.2 16.4 10.2"
+          strokeWidth={1.1}
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
+        {/* Outer 1.25px hairline silhouette */}
+        <path
+          className="glyph-outline"
+          d="M4.2 19.4 C4.4 12.6 8.4 7.6 14 7.6 C19.6 7.6 23.6 12.6 23.8 19.4 C23.8 21.0 21.8 21.6 20.4 20.4 C19.0 19.1 17.4 17.2 14 17.2 C10.6 17.2 9.0 19.1 7.6 20.4 C6.2 21.6 4.2 21.0 4.2 19.4 Z"
+          strokeWidth={1.25}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+    );
+  }
+
+  if (id === "macaron") {
+    return (
+      <svg
+        viewBox="0 0 28 28"
+        aria-hidden="true"
+        className="shape-thumbnail shape-glyph-macaron"
+        fill="none"
+      >
+        {/* Top smooth arched pink meringue shell */}
+        <path
+          className="glyph-fill"
+          d="M5.2 12.2 C5.4 8.0 9.1 6.2 14 6.2 C18.9 6.2 22.6 8.0 22.8 12.2 Z"
+        />
+        {/* Bottom smooth cloud-blue shell */}
+        <path
+          className="glyph-accent"
+          d="M5.2 16.8 L22.8 16.8 C22.5 20.5 18.8 22.0 14 22.0 C9.2 22.0 5.5 20.5 5.2 16.8 Z"
+        />
+        {/* Plump cream filling band */}
+        <path
+          className="glyph-highlight-fill"
+          d="M6.0 12.8 L22.0 12.8 C22.6 13.8 22.6 15.2 22.0 16.2 L6.0 16.2 C5.4 15.2 5.4 13.8 6.0 12.8 Z"
+        />
+        {/* Signature ruffled lace pied (skirt) lines */}
+        <path
+          className="glyph-detail"
+          d="M5.4 12.4 Q7.2 13.3 9.0 12.4 Q10.8 13.3 12.6 12.4 Q14.4 13.3 16.2 12.4 Q18.0 13.3 19.8 12.4 Q21.3 13.2 22.6 12.4"
+          strokeWidth={0.95}
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          className="glyph-detail"
+          d="M5.4 16.6 Q7.2 15.7 9.0 16.6 Q10.8 15.7 12.6 16.6 Q14.4 15.7 16.2 16.6 Q18.0 15.7 19.8 16.6 Q21.3 15.8 22.6 16.6"
+          strokeWidth={0.95}
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
+        {/* Glossy highlight on smooth top dome */}
+        <path
+          className="glyph-highlight"
+          d="M9.4 9.0 Q14 7.7 18.6 9.0"
+          strokeWidth={1.1}
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
+        {/* Outer 1.25px hairline silhouette */}
+        <path
+          className="glyph-outline"
+          d="M5.2 12.2 C5.4 8.0 9.1 6.2 14 6.2 C18.9 6.2 22.6 8.0 22.8 12.2 C23.3 13.6 23.3 15.4 22.8 16.8 C22.5 20.5 18.8 22.0 14 22.0 C9.2 22.0 5.5 20.5 5.2 16.8 C4.7 15.4 4.7 13.6 5.2 12.2 Z"
+          strokeWidth={1.25}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+    );
+  }
+
+  if (id === "chestnut") {
+    return (
+      <svg
+        viewBox="0 0 28 28"
+        aria-hidden="true"
+        className="shape-thumbnail shape-glyph-chestnut"
+        fill="none"
+      >
+        {/* Onion/teardrop roasted chestnut body */}
+        <path
+          className="glyph-fill"
+          d="M14 4.8 C15.2 7.6 22.2 10.4 22.2 16.8 C22.2 20.8 18.9 22.8 14 22.8 C9.1 22.8 5.8 20.8 5.8 16.8 C5.8 10.4 12.8 7.6 14 4.8 Z"
+        />
+        {/* Matte pale oatmeal hilum base */}
+        <path
+          className="glyph-accent"
+          d="M6.8 19.4 Q14 17.4 21.2 19.4 C20.0 21.7 17.4 22.8 14 22.8 C10.6 22.8 8.0 21.7 6.8 19.4 Z"
+        />
+        {/* Smiling golden roasted split across front belly */}
+        <path
+          className="glyph-yolk"
+          d="M9.4 14.5 Q14 16.7 18.6 14.5 Q14 15.2 9.4 14.5 Z"
+        />
+        <path
+          className="glyph-detail"
+          d="M9.0 14.4 Q14 16.6 19.0 14.4 M7.1 19.2 Q14 17.4 20.9 19.2"
+          strokeWidth={0.95}
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
+        {/* Glossy shell highlight */}
+        <path
+          className="glyph-highlight"
+          d="M9.6 11.4 C8.8 12.8 8.5 14.2 8.7 15.6"
+          strokeWidth={1.1}
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
+        {/* Outer 1.25px hairline silhouette */}
+        <path
+          className="glyph-outline"
+          d="M14 4.8 C15.2 7.6 22.2 10.4 22.2 16.8 C22.2 20.8 18.9 22.8 14 22.8 C9.1 22.8 5.8 20.8 5.8 16.8 C5.8 10.4 12.8 7.6 14 4.8 Z"
+          strokeWidth={1.25}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+    );
+  }
+
+  if (id === "jelly-bear") {
+    return (
+      <svg
+        viewBox="0 0 28 28"
+        aria-hidden="true"
+        className="shape-thumbnail shape-glyph-mint"
+        fill="none"
+      >
+        {/* Distinct teddy bear silhouette: round ears, head, neck waist, arms, belly, seated feet */}
+        <path
+          className="glyph-fill"
+          d="M7.6 8.2 C6.6 6.2 9.2 4.6 11.0 6.4 C12.0 6.0 16.0 6.0 17.0 6.4 C18.8 4.6 21.4 6.2 20.4 8.2 C21.2 9.8 20.8 12.0 19.2 13.0 C21.6 13.8 22.4 16.4 20.6 17.9 C21.4 19.8 20.5 22.4 17.8 22.8 C16.3 23.0 15.3 22.2 14 22.2 C12.7 22.2 11.7 23.0 10.2 22.8 C7.5 22.4 6.6 19.8 7.4 17.9 C5.6 16.4 6.4 13.8 8.8 13.0 C7.2 12.0 6.8 9.8 7.6 8.2 Z"
+        />
+        {/* Soft cream-mint tummy & muzzle pads */}
+        <ellipse className="glyph-accent" cx="14" cy="17.8" rx="3.2" ry="2.6" />
+        <ellipse className="glyph-accent" cx="14" cy="11.3" rx="2.1" ry="1.45" />
+        {/* Cute bear eyes & nose */}
+        <circle className="glyph-ink-fill" cx="11.5" cy="9.9" r="0.85" />
+        <circle className="glyph-ink-fill" cx="16.5" cy="9.9" r="0.85" />
+        <ellipse className="glyph-ink-fill" cx="14" cy="11.0" rx="1.0" ry="0.65" />
+        {/* Glossy gummy sheen */}
+        <path
+          className="glyph-highlight"
+          d="M9.4 8.4 C10.4 7.4 12.0 7.1 13.6 7.2"
+          strokeWidth={1.0}
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
+        {/* Outer 1.25px hairline silhouette */}
+        <path
+          className="glyph-outline"
+          d="M7.6 8.2 C6.6 6.2 9.2 4.6 11.0 6.4 C12.0 6.0 16.0 6.0 17.0 6.4 C18.8 4.6 21.4 6.2 20.4 8.2 C21.2 9.8 20.8 12.0 19.2 13.0 C21.6 13.8 22.4 16.4 20.6 17.9 C21.4 19.8 20.5 22.4 17.8 22.8 C16.3 23.0 15.3 22.2 14 22.2 C12.7 22.2 11.7 23.0 10.2 22.8 C7.5 22.4 6.6 19.8 7.4 17.9 C5.6 16.4 6.4 13.8 8.8 13.0 C7.2 12.0 6.8 9.8 7.6 8.2 Z"
+          strokeWidth={1.25}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+    );
   }
 
   /* taro-puff (default fallback) */

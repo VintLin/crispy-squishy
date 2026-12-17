@@ -22,24 +22,213 @@ function smoothstep(edge0, edge1, x) {
 
 function getShapeColorFn(shape) {
   if (shape === "croissant") {
-    const golden = new THREE.Color("#d9822b");
-    const light = new THREE.Color("#ffd27a");
+    const deepBake = new THREE.Color("#a84b10");
+    const golden = new THREE.Color("#dd8529");
+    const butterCrease = new THREE.Color("#ffe5a6");
+    const hornToast = new THREE.Color("#8e3c0b");
     return (lx, ly, lz, out) => {
-      const layers = 0.5 + 0.5 * Math.cos((lx * 5.2 + lz * 1.4) * Math.PI);
-      out.copy(golden).lerp(light, 0.18 + layers * 0.18);
+      const py = ly * Math.sqrt(Math.max(0, 1 - (lz * lz) / 2));
+      const pz = lz * Math.sqrt(Math.max(0, 1 - (ly * ly) / 2));
+      const signX = Math.tanh(lx * 5.0);
+      const spiralOffset = (0.4 * pz + 0.12 * py) * signX;
+      const phase = 6.0 * Math.PI * lx - spiralOffset;
+      const shingled = phase - 0.3 * Math.sin(phase) * signX;
+      const puff = Math.pow(0.5 + 0.5 * Math.cos(shingled), 0.66);
+
+      // Deep tucked creases stay pale flaky butter-yellow; top crests get caramelized oven-brown eggwash!
+      const creaseMask = 1 - smoothstep(0.06, 0.42, puff);
+      const crownBake = smoothstep(0.05, 0.85, py) * smoothstep(0.45, 0.96, puff);
+      const tipBake = smoothstep(0.66, 0.98, Math.abs(lx)) * smoothstep(-0.3, 0.5, py);
+
+      out.copy(golden);
+      if (creaseMask > 0.001) {
+        out.lerp(butterCrease, creaseMask * 0.82);
+      }
+      if (crownBake > 0.001) {
+        out.lerp(deepBake, crownBake * 0.62);
+      }
+      if (tipBake > 0.001) {
+        out.lerp(hornToast, tipBake * 0.45);
+      }
+      return out;
+    };
+  }
+
+  if (shape === "strawberry-mochi") {
+    const mochiWhite = new THREE.Color("#fff7f4");
+    const mochiBlush = new THREE.Color("#ffdce6");
+    const jamRim = new THREE.Color("#b5233c");
+    const berryRed = new THREE.Color("#df1f3a");
+    const berryHighlight = new THREE.Color("#ff4e64");
+    return (lx, ly, lz, out) => {
+      const sy = ly * Math.sqrt(Math.max(0, 1 - (lx * lx) / 2 - (lz * lz) / 2 + (lx * lx * lz * lz) / 3));
+      const berryMask = smoothstep(0.39, 0.47, sy);
+      const blushGlow = Math.exp(-(((sy - 0.18) / 0.34) ** 2)) * (1 - berryMask);
+      const collarShadow = Math.exp(-(((sy - 0.41) / 0.05) ** 2));
+      const apexBright = smoothstep(0.62, 0.98, sy);
+
+      out.copy(mochiWhite);
+      if (blushGlow > 0.001) {
+        out.lerp(mochiBlush, blushGlow * 0.42);
+      }
+      if (berryMask > 0.001) {
+        out.lerp(berryRed, berryMask);
+        if (apexBright > 0.001) {
+          out.lerp(berryHighlight, apexBright * 0.34);
+        }
+      }
+      if (collarShadow > 0.001) {
+        out.lerp(jamRim, collarShadow * 0.48);
+      }
       return out;
     };
   }
 
   if (shape === "macaron") {
-    const shell = new THREE.Color("#b99af0");
-    const cream = new THREE.Color("#fff3df");
+    const topShell = new THREE.Color("#f59ec2");
+    const topGloss = new THREE.Color("#ffc3dc");
+    const topPied = new THREE.Color("#ffd2e3");
+    const botShell = new THREE.Color("#90baf5");
+    const botPied = new THREE.Color("#cde0ff");
+    const cream = new THREE.Color("#fff6de");
+    const seamTint = new THREE.Color("#e8d4b5");
     return (lx, ly, lz, out) => {
-      const filling = 1 - smoothstep(-0.18, 0.18, Math.abs(ly));
-      out.copy(shell).lerp(cream, filling * 0.82);
+      const ay = Math.abs(ly);
+      const isTop = smoothstep(-0.04, 0.04, ly);
+      const shellBase = out.copy(botShell).lerp(topShell, isTop);
+      if (isTop > 0.5) {
+        const crown = smoothstep(0.65, 1.0, ly);
+        shellBase.lerp(topGloss, crown * 0.25);
+      }
+
+      // Lighter foamy meringue pied band around ay ∈ [0.23, 0.46]
+      const piedMask = Math.exp(-(((ay - 0.35) / 0.085) ** 2));
+      if (piedMask > 0.001) {
+        const piedColor = isTop > 0.5 ? topPied : botPied;
+        shellBase.lerp(piedColor, piedMask * 0.72);
+      }
+
+      // Crisp plump vanilla buttercream sandwich band around ay < 0.22
+      const creamMask = 1 - smoothstep(0.18, 0.24, ay);
+      if (creamMask > 0.001) {
+        shellBase.lerp(cream, creamMask * 0.96);
+      }
+      // Subtle shading right along the shell-cream seams
+      const seam = Math.exp(-(((ay - 0.215) / 0.028) ** 2));
+      if (seam > 0.001) {
+        shellBase.lerp(seamTint, seam * 0.42);
+      }
       return out;
     };
   }
+
+  if (shape === "chestnut") {
+    const mahogany = new THREE.Color("#6b2a12");
+    const darkStreak = new THREE.Color("#441707");
+    const warmShoulder = new THREE.Color("#94411b");
+    const hilumLight = new THREE.Color("#dec196");
+    const hilumEdge = new THREE.Color("#b89162");
+    const roastLip = new THREE.Color("#331105");
+    const kernelGold = new THREE.Color("#f5c23d");
+    const kernelBright = new THREE.Color("#ffe688");
+    return (lx, ly, lz, out) => {
+      const sx = lx * Math.sqrt(Math.max(0, 1 - (ly * ly) / 2 - (lz * lz) / 2 + (ly * ly * lz * lz) / 3));
+      const sy = ly * Math.sqrt(Math.max(0, 1 - (lz * lz) / 2 - (lx * lx) / 2 + (lz * lz * lx * lx) / 3));
+      const sz = lz * Math.sqrt(Math.max(0, 1 - (lx * lx) / 2 - (ly * ly) / 2 + (lx * lx * ly * ly) / 3));
+      const angle = Math.atan2(sz, sx);
+
+      // Rich glossy mahogany with subtle natural vertical chestnut striations
+      const streak = 0.5 + 0.5 * Math.sin(angle * 18 + Math.sin(angle * 5) * 1.4);
+      const shoulder = smoothstep(-0.2, 0.55, sy) * (1 - smoothstep(0.65, 0.96, sy));
+      out.copy(mahogany).lerp(darkStreak, streak * 0.34).lerp(warmShoulder, shoulder * 0.28);
+
+      // Matte light-oatmeal hilum base (果蒂托面) wrapping noticeably up the lower collar
+      const wavyBorder = -0.35 + 0.05 * Math.sin(angle * 6 + 0.4) + 0.03 * Math.cos(angle * 11);
+      const hilumMask = 1 - smoothstep(wavyBorder - 0.04, wavyBorder + 0.05, sy);
+      const hilumRim = Math.exp(-(((sy - wavyBorder) / 0.045) ** 2));
+      if (hilumRim > 0.001) {
+        out.lerp(hilumEdge, hilumRim * 0.55);
+      }
+      if (hilumMask > 0.001) {
+        const grain = 0.5 + 0.5 * Math.sin(sx * 24) * Math.cos(sz * 24);
+        out.lerp(hilumLight, hilumMask * (0.88 + 0.1 * grain));
+      }
+
+      // Signature front roasted smile split ("开口笑") revealing golden roasted kernel
+      const crackLine = 0.06 - 0.14 * sx * sx;
+      const crackDist = Math.abs(sy - crackLine);
+      const crackSpan = 1 - smoothstep(0.4, 0.65, Math.abs(sx));
+      const frontMask = smoothstep(0.22, 0.55, sz);
+      const splitLip =
+        Math.exp(-(((crackDist - 0.095) / 0.035) ** 2)) * crackSpan * frontMask;
+      const kernelMask =
+        (1 - smoothstep(0.05, 0.09, crackDist)) * crackSpan * frontMask;
+      const kernelCore =
+        (1 - smoothstep(0.0, 0.055, crackDist)) * crackSpan * frontMask;
+
+      if (splitLip > 0.001) {
+        out.lerp(roastLip, splitLip * 0.78);
+      }
+      if (kernelMask > 0.001) {
+        out.lerp(kernelGold, kernelMask * 0.95);
+        out.lerp(kernelBright, kernelCore * 0.52);
+      }
+      return out;
+    };
+  }
+
+  if (shape === "jelly-bear") {
+    const mintBody = new THREE.Color("#45cfc4");
+    const mintDeep = new THREE.Color("#229e95");
+    const mintCream = new THREE.Color("#c6faf2");
+    return (lx, ly, lz, out) => {
+      const px = lx * Math.sqrt(Math.max(0, 1 - (ly * ly) / 2));
+      const py = ly * Math.sqrt(Math.max(0, 1 - (lx * lx) / 2));
+      const bx = 0.18 * lx + 0.82 * px;
+      const by = 0.18 * ly + 0.82 * py;
+      const front = smoothstep(0.15, 0.65, lz);
+
+      // Subtle depth tint at neck waist & ear edges
+      const neckShade = Math.exp(-(((by - 0.18) / 0.14) ** 2));
+      out.copy(mintBody).lerp(mintDeep, neckShade * 0.34);
+
+      // Cute lighter mint-cream muzzle, tummy patch, inner ears, and front paw pads
+      const muzzlePatch = Math.exp(-((bx / 0.24) ** 2 + ((by - 0.42) / 0.16) ** 2)) * front;
+      const tummyPatch = Math.exp(-((bx / 0.34) ** 2 + ((by + 0.38) / 0.25) ** 2)) * front;
+      const innerEars =
+        (Math.exp(-(((bx + 0.47) / 0.13) ** 2 + ((by - 0.86) / 0.16) ** 2)) +
+          Math.exp(-(((bx - 0.47) / 0.13) ** 2 + ((by - 0.86) / 0.16) ** 2))) *
+        front;
+      const footPads =
+        (Math.exp(-(((bx + 0.5) / 0.16) ** 2 + ((by + 0.78) / 0.14) ** 2)) +
+          Math.exp(-(((bx - 0.5) / 0.16) ** 2 + ((by + 0.78) / 0.14) ** 2))) *
+        front;
+
+      const lightMix = Math.min(1, muzzlePatch * 0.72 + tummyPatch * 0.55 + innerEars * 0.62 + footPads * 0.55);
+      if (lightMix > 0.001) {
+        out.lerp(mintCream, lightMix);
+      }
+      return out;
+    };
+  }
+
+  if (shape === "tomato") {
+    const ripeRed = new THREE.Color("#ef4338");
+    const deepGroove = new THREE.Color("#c9261f");
+    const stemGreen = new THREE.Color("#7bb852");
+    return (lx, ly, lz, out) => {
+      const sx = lx * Math.sqrt(Math.max(0, 1 - (ly * ly) / 2 - (lz * lz) / 2 + (ly * ly * lz * lz) / 3));
+      const sy = ly * Math.sqrt(Math.max(0, 1 - (lz * lz) / 2 - (lx * lx) / 2 + (lz * lz * lx * lx) / 3));
+      const sz = lz * Math.sqrt(Math.max(0, 1 - (lx * lx) / 2 - (ly * ly) / 2 + (lx * lx * ly * ly) / 3));
+      const angle = Math.atan2(sz, sx);
+      const rho = Math.hypot(sx, sz);
+      const groove = (0.5 - 0.5 * Math.cos(5 * angle)) * Math.min(1, rho * 1.3);
+      const dimple = Math.exp(-(rho * rho) / 0.055) * smoothstep(0.55, 0.95, sy);
+      out.copy(ripeRed).lerp(deepGroove, groove * 0.24).lerp(stemGreen, dimple * 0.45);
+      return out;
+    };
+  }
+
   if (shape === "shrimp") {
     const coral = new THREE.Color("#f35b36");
     const cream = new THREE.Color("#fff3e4");
@@ -61,20 +250,20 @@ function getShapeColorFn(shape) {
   }
 
   if (shape === "fried-egg") {
-    const white = new THREE.Color("#fdf6e4");
-    const rim = new THREE.Color("#e8bf74");
-    const yolk = new THREE.Color("#ff9b0a");
-    const yolkCenter = new THREE.Color("#ff7b00");
+    const white = new THREE.Color("#fdf7e8");
+    const rim = new THREE.Color("#d99e46");
+    const yolk = new THREE.Color("#ff9608");
+    const yolkCenter = new THREE.Color("#ff6d00");
     return (lx, ly, lz, out) => {
       const r = Math.hypot(lx, lz);
-      const isTop = smoothstep(-0.04, 0.18, ly);
-      const yolkMask = (1 - smoothstep(0.35, 0.43, r)) * isTop;
+      const isTop = smoothstep(-0.04, 0.16, ly);
+      const yolkMask = (1 - smoothstep(0.35, 0.42, r)) * isTop;
       const yolkCore = (1 - smoothstep(0.0, 0.28, r)) * yolkMask;
-      const rimMask = smoothstep(0.72, 1.02, r);
-      out.copy(white).lerp(rim, rimMask * 0.55);
+      const rimMask = smoothstep(0.74, 1.0, r);
+      out.copy(white).lerp(rim, rimMask * 0.62);
       if (yolkMask > 0.001) {
         out.lerp(yolk, yolkMask);
-        out.lerp(yolkCenter, yolkCore * 0.48);
+        out.lerp(yolkCenter, yolkCore * 0.52);
       }
       return out;
     };
@@ -350,13 +539,15 @@ export class SquishyStage {
   updateCamera() {
     const targetY = this.body.cage.radii[1] * 0.95;
     const isPaw = this.item.shape === "kitty-paw";
-    const camY = isPaw ? 3.15 : 4.3;
+    const isBear = this.item.shape === "jelly-bear";
+    const camY = isPaw ? 3.15 : isBear ? 2.75 : 4.25;
+    const dist = isBear ? 5.85 : 5.3;
     this.camera.position.set(
-      Math.sin(this.angle) * 5.3,
+      Math.sin(this.angle) * dist,
       targetY + (camY - targetY),
-      Math.cos(this.angle) * 5.3
+      Math.cos(this.angle) * dist
     );
-    this.camera.lookAt(0, targetY, 0);
+    this.camera.lookAt(0, isBear ? targetY * 0.92 : targetY, 0);
     this.camera.updateMatrixWorld();
   }
 
@@ -487,7 +678,7 @@ export class SquishyStage {
       });
       this.foodDetails = undefined;
     }
-    this.foodAnchor = null;
+    this.foodAttachments = [];
 
     if (!["tomato", "shrimp", "strawberry-mochi", "chestnut", "jelly-bear"].includes(this.item.shape)) return;
 
@@ -495,58 +686,196 @@ export class SquishyStage {
     this.foodDetails.renderOrder = 4;
     this.scene.add(this.foodDetails);
 
+    const addAttachment = (anchor, object, { align = "up", offsetCrispy = 0.048, offsetBase = 0.004 } = {}) => {
+      this.foodDetails.add(object);
+      this.foodAttachments.push({ anchor, object, align, offsetCrispy, offsetBase });
+    };
+
     if (this.item.shape === "strawberry-mochi") {
-      this.foodAnchor = facePoint(this.surface, 1, 1, 0, 0);
-      const leafMat = new THREE.MeshPhysicalMaterial({ color: "#43a653", roughness: 0.5, clearcoat: 0.2 });
-      const leafGeo = new THREE.SphereGeometry(0.13, 12, 8);
-      for (let i = 0; i < 5; i += 1) {
-        const leaf = new THREE.Mesh(leafGeo, leafMat);
-        const angle = (i / 5) * Math.PI * 2;
-        leaf.scale.set(0.55, 0.18, 1.2);
-        leaf.position.set(Math.cos(angle) * 0.11, 0.08, Math.sin(angle) * 0.11);
-        leaf.rotation.y = angle;
-        leaf.castShadow = true;
-        this.foodDetails.add(leaf);
+      // Delicate golden-cream strawberry seeds distributed evenly across the exposed red berry dome
+      const seedMat = new THREE.MeshPhysicalMaterial({
+        color: "#fae08c",
+        roughness: 0.42,
+        clearcoat: 0.35,
+      });
+      const seedGeo = new THREE.SphereGeometry(0.024, 8, 6);
+      const seedSpots = [
+        [0, 0.46],
+        [0.44, 0.36],
+        [-0.44, 0.36],
+        [0.72, 0.08],
+        [-0.72, 0.08],
+        [0.34, -0.44],
+        [-0.34, -0.44],
+        [0.74, -0.34],
+        [-0.74, -0.34],
+        [0.24, 0.78],
+        [-0.24, 0.78],
+        [0.64, 0.62],
+        [-0.64, 0.62],
+        [0, -0.74],
+        [0.18, 0.14],
+        [-0.18, 0.14],
+      ];
+      for (const [u, v] of seedSpots) {
+        const holder = new THREE.Group();
+        const seed = new THREE.Mesh(seedGeo, seedMat);
+        seed.scale.set(0.72, 1.32, 0.45);
+        holder.add(seed);
+        addAttachment(facePoint(this.surface, 1, 1, u, v), holder, {
+          align: "front",
+          offsetCrispy: 0.052,
+          offsetBase: 0.008,
+        });
       }
-      const stem = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), leafMat);
-      stem.position.y = 0.08;
-      this.foodDetails.add(stem);
+
+      // Fresh curved green strawberry/mint leaves tucked gracefully right at the mochi-berry collar
+      const leafMat = new THREE.MeshPhysicalMaterial({
+        color: "#43a853",
+        roughness: 0.44,
+        clearcoat: 0.28,
+      });
+      const leafShape = new THREE.Shape();
+      leafShape.moveTo(0, 0);
+      leafShape.quadraticCurveTo(0.09, 0.09, 0.055, 0.24);
+      leafShape.quadraticCurveTo(0.015, 0.31, 0, 0.34);
+      leafShape.quadraticCurveTo(-0.015, 0.31, -0.055, 0.24);
+      leafShape.quadraticCurveTo(-0.09, 0.09, 0, 0);
+      const leafGeo = new THREE.ExtrudeGeometry(leafShape, {
+        depth: 0.02,
+        bevelEnabled: true,
+        bevelSegments: 2,
+        steps: 2,
+        bevelSize: 0.009,
+        bevelThickness: 0.009,
+      });
+      const lPos = leafGeo.getAttribute("position");
+      for (let i = 0; i < lPos.count; i += 1) {
+        const y = lPos.getY(i);
+        const z = lPos.getZ(i);
+        lPos.setZ(i, z - y * y * 0.42);
+      }
+      leafGeo.computeVertexNormals();
+
+      // Unified 3-leaf mint/strawberry garnish sprig anchored right at the mochi-berry collar!
+      const sprig = new THREE.Group();
+      const sprigAngles = [
+        { rotX: 0.95, rotZ: -0.35, scale: 1.05 },
+        { rotX: 1.12, rotZ: -1.12, scale: 0.88 },
+        { rotX: 1.1, rotZ: 0.42, scale: 0.85 },
+      ];
+      for (const spec of sprigAngles) {
+        const leaf = new THREE.Mesh(leafGeo, leafMat);
+        leaf.rotation.x = spec.rotX;
+        leaf.rotation.z = spec.rotZ;
+        leaf.scale.setScalar(spec.scale);
+        leaf.castShadow = true;
+        sprig.add(leaf);
+      }
+      const stemDot = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 6), leafMat);
+      stemDot.position.set(0, 0, 0.01);
+      sprig.add(stemDot);
+      addAttachment(facePoint(this.surface, 2, 1, 0.48, 0.5), sprig, {
+        align: "front",
+        offsetCrispy: 0.054,
+        offsetBase: 0.01,
+      });
     }
 
     if (this.item.shape === "chestnut") {
-      this.foodAnchor = facePoint(this.surface, 1, 1, 0, 0);
-      const cutMat = new THREE.MeshPhysicalMaterial({ color: "#f3c17a", roughness: 0.68, clearcoat: 0.18 });
-      const cut = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 8), cutMat);
-      cut.scale.set(1.2, 0.14, 0.38);
-      cut.rotation.z = -0.12;
-      cut.position.set(0, 0.02, 0);
-      cut.castShadow = true;
-      this.foodDetails.add(cut);
+      // Tiny authentic fuzzy pale-tan chestnut apex point (栗尖小毛簇) perched at the onion tip
+      const tuftGroup = new THREE.Group();
+      const tuftMat = new THREE.MeshStandardMaterial({
+        color: "#cbb089",
+        roughness: 0.92,
+      });
+      const tipMat = new THREE.MeshStandardMaterial({
+        color: "#6b381e",
+        roughness: 0.72,
+      });
+      const baseTip = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.18, 12), tipMat);
+      baseTip.position.y = 0.06;
+      baseTip.castShadow = true;
+      tuftGroup.add(baseTip);
+
+      for (let i = 0; i < 3; i += 1) {
+        const a = (i / 3) * Math.PI * 2;
+        const wisp = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.11, 8), tuftMat);
+        wisp.position.set(Math.cos(a) * 0.022, 0.145, Math.sin(a) * 0.022);
+        wisp.rotation.z = -Math.cos(a) * 0.28;
+        wisp.rotation.x = Math.sin(a) * 0.28;
+        tuftGroup.add(wisp);
+      }
+      addAttachment(facePoint(this.surface, 1, 1, 0, 0), tuftGroup, {
+        align: "up",
+        offsetCrispy: 0.044,
+        offsetBase: -0.004,
+      });
     }
 
     if (this.item.shape === "jelly-bear") {
-      this.foodAnchor = facePoint(this.surface, 2, 1, 0, -0.04);
-      const earMat = new THREE.MeshPhysicalMaterial({ color: "#2d9d98", roughness: 0.3, transmission: 0.12, clearcoat: 0.3 });
-      const inkMat = new THREE.MeshBasicMaterial({ color: "#27535a" });
-      for (const x of [-0.24, 0.24]) {
-        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), earMat);
-        ear.scale.set(0.9, 0.8, 0.45);
-        ear.position.set(x, 0.02, -0.52);
-        this.foodDetails.add(ear);
+      // Individually surface-anchored glossy bear eyes, oval bear nose on the sculpted muzzle,
+      // and a cute curved "w" bear smile — oriented cleanly in tangent space so they ride every squish.
+      const inkMat = new THREE.MeshPhysicalMaterial({
+        color: "#1b3336",
+        roughness: 0.12,
+        clearcoat: 0.95,
+        clearcoatRoughness: 0.08,
+      });
+      const gleamMat = new THREE.MeshBasicMaterial({ color: "#ffffff" });
+
+      for (const side of [-1, 1]) {
+        const eyeGroup = new THREE.Group();
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.054, 14, 12), inkMat);
+        eye.scale.set(1.0, 1.08, 0.58);
+        eyeGroup.add(eye);
+        const gleam = new THREE.Mesh(new THREE.SphereGeometry(0.017, 8, 8), gleamMat);
+        gleam.position.set(-0.016, 0.018, 0.028);
+        eyeGroup.add(gleam);
+        addAttachment(facePoint(this.surface, 2, 1, side * 0.3, 0.58), eyeGroup, {
+          align: "front",
+          offsetCrispy: 0.052,
+          offsetBase: 0.008,
+        });
       }
-      for (const x of [-0.105, 0.105]) {
-        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 8), inkMat);
-        eye.position.set(x, 0.03, 0.035);
-        this.foodDetails.add(eye);
-      }
-      const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), new THREE.MeshPhysicalMaterial({ color: "#b5f0dd", roughness: 0.38 }));
-      muzzle.scale.set(1.25, 0.75, 0.32);
-      muzzle.position.set(0, -0.08, 0.03);
-      this.foodDetails.add(muzzle);
+
+      // Cute glossy bear nose right on the tip of the sculpted muzzle
+      const noseGroup = new THREE.Group();
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.064, 14, 12), inkMat);
+      nose.scale.set(1.22, 0.84, 0.62);
+      noseGroup.add(nose);
+      const noseGleam = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 8), gleamMat);
+      noseGleam.position.set(-0.02, 0.018, 0.035);
+      noseGroup.add(noseGleam);
+      addAttachment(facePoint(this.surface, 2, 1, 0, 0.46), noseGroup, {
+        align: "front",
+        offsetCrispy: 0.056,
+        offsetBase: 0.01,
+      });
+
+      // Tiny curved bear "w" smile sitting cleanly in front of the muzzle
+      const smileGroup = new THREE.Group();
+      const leftArc = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(-0.075, 0.014, 0.028),
+        new THREE.Vector3(-0.036, -0.038, 0.032),
+        new THREE.Vector3(0, 0.01, 0.032)
+      );
+      const rightArc = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(0, 0.01, 0.032),
+        new THREE.Vector3(0.036, -0.038, 0.032),
+        new THREE.Vector3(0.075, 0.014, 0.028)
+      );
+      smileGroup.add(new THREE.Mesh(new THREE.TubeGeometry(leftArc, 10, 0.015, 8, false), inkMat));
+      smileGroup.add(new THREE.Mesh(new THREE.TubeGeometry(rightArc, 10, 0.015, 8, false), inkMat));
+      addAttachment(facePoint(this.surface, 2, 1, 0, 0.36), smileGroup, {
+        align: "front",
+        offsetCrispy: 0.056,
+        offsetBase: 0.012,
+      });
     }
 
     if (this.item.shape === "tomato") {
-      this.foodAnchor = facePoint(this.surface, 1, 1, 0, 0);
+      const calyxGroup = new THREE.Group();
 
       const leafMat = new THREE.MeshPhysicalMaterial({
         color: "#43a148",
@@ -595,7 +924,7 @@ export class SquishyStage {
         leaf.castShadow = true;
         leaf.receiveShadow = true;
         pivot.add(leaf);
-        this.foodDetails.add(pivot);
+        calyxGroup.add(pivot);
       }
 
       // Organic slightly curved green stem rising from center of calyx
@@ -607,15 +936,21 @@ export class SquishyStage {
       const stemGeo = new THREE.TubeGeometry(stemCurve, 12, 0.048, 10, false);
       const stem = new THREE.Mesh(stemGeo, stemMat);
       stem.castShadow = true;
-      this.foodDetails.add(stem);
+      calyxGroup.add(stem);
 
       const cap = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), stemMat);
       cap.position.set(0.09, 0.28, -0.03);
-      this.foodDetails.add(cap);
+      calyxGroup.add(cap);
+
+      addAttachment(facePoint(this.surface, 1, 1, 0, 0), calyxGroup, {
+        align: "up",
+        offsetCrispy: 0.048,
+        offsetBase: 0.004,
+      });
     }
 
     if (this.item.shape === "shrimp") {
-      this.foodAnchor = facePoint(this.surface, 0, 1, 0, 0);
+      const tailGroup = new THREE.Group();
 
       const finMat = new THREE.MeshPhysicalMaterial({
         color: "#e84a2d",
@@ -649,21 +984,43 @@ export class SquishyStage {
         fin.rotation.x = 0.22;
         fin.castShadow = true;
         fin.receiveShadow = true;
-        this.foodDetails.add(fin);
+        tailGroup.add(fin);
       }
+
+      addAttachment(facePoint(this.surface, 0, 1, 0, 0), tailGroup, {
+        align: "up",
+        offsetCrispy: 0.048,
+        offsetBase: 0.004,
+      });
     }
 
     this.updateFoodDetails();
   }
 
   updateFoodDetails() {
-    if (!this.foodDetails || !this.foodAnchor) return;
+    if (!this.foodDetails || !this.foodAttachments?.length) return;
     const posArr = this.geometry.getAttribute("position").array;
     const normArr = this.geometry.getAttribute("normal").array;
-    const { pos, normal } = sampleSurfaceAnchor(this.foodAnchor, posArr, normArr);
-    const offset = this.crispyShell ? 0.048 : 0.004;
-    this.foodDetails.position.copy(pos).addScaledVector(normal, offset);
-    this.foodDetails.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
+    const upRef = new THREE.Vector3(0, 1, 0);
+    const fallbackUp = new THREE.Vector3(0, 0, -1);
+    const right = new THREE.Vector3();
+    const up = new THREE.Vector3();
+    const basisMat = new THREE.Matrix4();
+
+    for (const item of this.foodAttachments) {
+      const { pos, normal } = sampleSurfaceAnchor(item.anchor, posArr, normArr);
+      const offset = this.crispyShell ? item.offsetCrispy : item.offsetBase;
+      item.object.position.copy(pos).addScaledVector(normal, offset);
+      if (item.align === "front") {
+        const ref = Math.abs(normal.y) > 0.96 ? fallbackUp : upRef;
+        right.crossVectors(ref, normal).normalize();
+        up.crossVectors(normal, right).normalize();
+        basisMat.makeBasis(right, up, normal);
+        item.object.quaternion.setFromRotationMatrix(basisMat);
+      } else {
+        item.object.quaternion.setFromUnitVectors(upRef, normal);
+      }
+    }
   }
 
   ensureEnvironment() {

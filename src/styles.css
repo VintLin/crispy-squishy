@@ -78,6 +78,21 @@
   --mac-egg-fill: #fffdf1;
   --mac-egg-strong: #fff4c2;
   --mac-egg-deep: #ffe78c;
+  --mac-mochi-fill: #fff7f5;
+  --mac-mochi-strong: #ffccd6;
+  --mac-mochi-deep: #ff9fb3;
+  --mac-croissant-fill: #fff4e0;
+  --mac-croissant-strong: #f8d49a;
+  --mac-croissant-deep: #efb968;
+  --mac-macaron-fill: #ffeaf3;
+  --mac-macaron-strong: #d9e8ff;
+  --mac-macaron-deep: #bad5ff;
+  --mac-chestnut-fill: #edd6c3;
+  --mac-chestnut-strong: #f6e7d3;
+  --mac-chestnut-deep: #e2c2a3;
+  --mac-mint-fill: #e6fbf7;
+  --mac-mint-strong: #c5f5ec;
+  --mac-mint-deep: #99ebe0;
 
   color-scheme: light;
   font-family: var(--font-sans);
@@ -137,6 +152,21 @@ html.dark,
   --mac-egg-fill: rgba(255, 229, 132, 0.14);
   --mac-egg-strong: rgba(255, 229, 132, 0.24);
   --mac-egg-deep: rgba(255, 229, 132, 0.34);
+  --mac-mochi-fill: rgba(255, 232, 236, 0.14);
+  --mac-mochi-strong: rgba(244, 114, 142, 0.28);
+  --mac-mochi-deep: rgba(244, 114, 142, 0.4);
+  --mac-croissant-fill: rgba(236, 159, 68, 0.16);
+  --mac-croissant-strong: rgba(236, 159, 68, 0.28);
+  --mac-croissant-deep: rgba(236, 159, 68, 0.38);
+  --mac-macaron-fill: rgba(244, 162, 198, 0.18);
+  --mac-macaron-strong: rgba(148, 190, 246, 0.25);
+  --mac-macaron-deep: rgba(148, 190, 246, 0.36);
+  --mac-chestnut-fill: rgba(181, 108, 66, 0.22);
+  --mac-chestnut-strong: rgba(226, 194, 152, 0.28);
+  --mac-chestnut-deep: rgba(226, 194, 152, 0.38);
+  --mac-mint-fill: rgba(69, 207, 196, 0.16);
+  --mac-mint-strong: rgba(69, 207, 196, 0.27);
+  --mac-mint-deep: rgba(69, 207, 196, 0.38);
 
   color-scheme: dark;
 }
@@ -370,6 +400,31 @@ a:focus-visible,
   --glyph-accent: var(--mac-egg-strong);
 }
 
+.shape-glyph-mochi {
+  --glyph-fill: var(--mac-mochi-fill);
+  --glyph-accent: var(--mac-mochi-strong);
+}
+
+.shape-glyph-croissant {
+  --glyph-fill: var(--mac-croissant-fill);
+  --glyph-accent: var(--mac-croissant-strong);
+}
+
+.shape-glyph-macaron {
+  --glyph-fill: var(--mac-macaron-fill);
+  --glyph-accent: var(--mac-macaron-strong);
+}
+
+.shape-glyph-chestnut {
+  --glyph-fill: var(--mac-chestnut-fill);
+  --glyph-accent: var(--mac-chestnut-strong);
+}
+
+.shape-glyph-mint {
+  --glyph-fill: var(--mac-mint-fill);
+  --glyph-accent: var(--mac-mint-strong);
+}
+
 .shape-option:hover .shape-thumbnail {
   --glyph-ink: color-mix(in srgb, var(--ink) 86%, transparent);
   --glyph-detail: color-mix(in srgb, var(--ink) 62%, transparent);
@@ -414,6 +469,31 @@ a:focus-visible,
 .shape-option.is-selected .shape-glyph-egg {
   --glyph-fill: var(--mac-egg-strong);
   --glyph-accent: var(--mac-egg-deep);
+}
+
+.shape-option.is-selected .shape-glyph-mochi {
+  --glyph-fill: var(--mac-mochi-fill);
+  --glyph-accent: var(--mac-mochi-deep);
+}
+
+.shape-option.is-selected .shape-glyph-croissant {
+  --glyph-fill: var(--mac-croissant-strong);
+  --glyph-accent: var(--mac-croissant-deep);
+}
+
+.shape-option.is-selected .shape-glyph-macaron {
+  --glyph-fill: var(--mac-macaron-fill);
+  --glyph-accent: var(--mac-macaron-deep);
+}
+
+.shape-option.is-selected .shape-glyph-chestnut {
+  --glyph-fill: var(--mac-chestnut-fill);
+  --glyph-accent: var(--mac-chestnut-deep);
+}
+
+.shape-option.is-selected .shape-glyph-mint {
+  --glyph-fill: var(--mac-mint-strong);
+  --glyph-accent: var(--mac-mint-deep);
 }
 
 .shape-thumbnail .glyph-fill {
@@ -544,7 +624,7 @@ a:focus-visible,
  * Responsive Floating Dock Tiers
  * ========================================================================== */
 
-@media (max-width: 1079px) {
+@media (max-width: 1599px) {
   .options-bar {
     display: grid;
     grid-template-columns: auto auto auto auto auto;
@@ -559,8 +639,15 @@ a:focus-visible,
     grid-column: 1 / -1;
     grid-row: 1;
     justify-content: center;
+    max-width: calc(100vw - 44px);
+    overflow-x: auto;
+    scrollbar-width: none;
     padding-bottom: 7px;
     border-bottom: 1px solid var(--line);
+  }
+
+  .shape-picker::-webkit-scrollbar {
+    display: none;
   }
 
   .dock-divider-shapes {
@@ -606,7 +693,7 @@ a:focus-visible,
 
   .shape-picker {
     display: grid;
-    grid-template-columns: repeat(9, minmax(0, 1fr));
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 4px;
     width: 100%;
     padding-bottom: 6px;

@@ -4,7 +4,7 @@
 
 Crispy Squishy is a browser-native 3D tactile simulator hosted at `/crispy-squishy/` on `vintlin.com`.
 
-- **9 Shapes**: `Sugar Cube` (冰糖方块), `Berry Drop` (莓果糖滴), `Cheese Wedge` (芝士脆角), `Taro Puff` (芋泥糯团), `Caramel Pudding` (焦糖布蕾), `Kitty Paw` (奶油猫爪), `Tomato` (软糖番茄), `Shrimp` (蜜桃虾仁), `Fried Egg` (荷包蛋).
+- **14 Shapes**: `Sugar Cube` (冰糖方块), `Berry Drop` (莓果糖滴), `Cheese Wedge` (芝士脆角), `Taro Puff` (芋泥糯团), `Caramel Pudding` (焦糖布蕾), `Kitty Paw` (奶油猫爪), `Tomato` (软糖番茄), `Shrimp` (蜜桃虾仁), `Fried Egg` (荷包蛋), `Strawberry Mochi` (草莓大福), `Butter Croissant` (黄油可颂), `Cloud Macaron` (云朵马卡龙), `Roasted Chestnut` (糖炒栗子), `Jelly Bear` (果冻小熊).
 - **3 Finish Modes**: `Crispy` (脆壳 — thick 3D Voronoi glaze shell + plastic inner dough + 3D tumbling chips), `Sparkle` (细闪), and `Glass` (透亮).
 
 ## Architecture & Boundaries

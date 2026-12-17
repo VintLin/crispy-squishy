@@ -125,7 +125,8 @@ export class InnerCharms {
       clearcoatRoughness: 0.05,
       iridescence: 0.92,
       iridescenceIOR: 1.38,
-      iridescenceThicknessRange: [140, 420],
+      iridescenceThicknessMinimum: 140,
+      iridescenceThicknessMaximum: 420,
       envMap: this.envMap,
       envMapIntensity: 1.75,
     });
@@ -217,11 +218,23 @@ export class InnerCharms {
     q[1] = Math.max(-my, Math.min(my, q[1]));
     q[2] = Math.max(-mz, Math.min(mz, q[2]));
 
-    // Keep beads inside rounded silhouettes (taro-puff, berry-drop, caramel-pudding)
-    if (
+    // Keep beads inside rounded & curved silhouettes
+    if (this.cage.shape === "croissant" || this.cage.shape === "shrimp") {
+      q[0] = Math.max(-0.72, Math.min(0.72, q[0]));
+      const rSec = Math.hypot(q[1] / my, q[2] / mz);
+      if (rSec > 0.78) {
+        q[1] *= 0.78 / rSec;
+        q[2] *= 0.78 / rSec;
+      }
+    } else if (
       this.cage.shape === "taro-puff" ||
       this.cage.shape === "berry-drop" ||
-      this.cage.shape === "caramel-pudding"
+      this.cage.shape === "caramel-pudding" ||
+      this.cage.shape === "tomato" ||
+      this.cage.shape === "strawberry-mochi" ||
+      this.cage.shape === "chestnut" ||
+      this.cage.shape === "macaron" ||
+      this.cage.shape === "jelly-bear"
     ) {
       const len = Math.hypot(q[0] / mx, q[1] / my, q[2] / mz);
       if (len > 1) {
