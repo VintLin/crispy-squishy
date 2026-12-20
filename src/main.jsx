@@ -10,6 +10,8 @@ import {
   Sun,
   Volume2,
   VolumeX,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { FINISH_MODES, INCLUSION_MODES, SQUISHY_CATALOG } from "./catalog";
 import { ShapeGlyph } from "./components/ShapeGlyph";
@@ -47,6 +49,8 @@ const DOCK_ICONS = {
   minimize: Minimize2,
   sun: Sun,
   moon: Moon,
+  "chevron-down": ChevronDown,
+  "chevron-up": ChevronUp,
 };
 
 function GitHubIcon() {
@@ -94,6 +98,7 @@ function App() {
   const [isDark, setIsDark] = useState(loadInitialIsDark);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [mobileControlsOpen, setMobileControlsOpen] = useState(false);
 
   const stageRef = useRef(null);
   const canvasRef = useRef(null);
@@ -144,7 +149,7 @@ function App() {
   const handlePointerDown = (event) => {
     if (event.button !== 0) return;
     void ensureSound();
-    const started = simulationRef.current?.pointerDown(event.clientX, event.clientY);
+    const started = simulationRef.current?.pointerDown(event.clientX, event.clientY, event.pointerId);
     if (!started) return;
     activePointerIdRef.current = event.pointerId;
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -152,15 +157,14 @@ function App() {
   };
 
   const handlePointerMove = (event) => {
-    if (!isInteractingRef.current || activePointerIdRef.current !== event.pointerId) return;
-    simulationRef.current?.pointerMove(event.clientX, event.clientY);
+    if (!isInteractingRef.current) return;
+    simulationRef.current?.pointerMove(event.clientX, event.clientY, event.pointerId);
   };
 
   const handlePointerUp = (event) => {
-    if (activePointerIdRef.current !== event.pointerId) return;
-    activePointerIdRef.current = null;
-    isInteractingRef.current = false;
-    simulationRef.current?.pointerUp();
+    simulationRef.current?.pointerUp(event.pointerId);
+    if (activePointerIdRef.current === event.pointerId) activePointerIdRef.current = null;
+    isInteractingRef.current = Boolean(simulationRef.current?.held);
   };
 
   const handleKeyDown = (event) => {
@@ -293,7 +297,17 @@ function App() {
         />
       </section>
 
-      <nav className="options-bar" aria-label="造型与材质选择">
+      <nav className={`options-bar ${mobileControlsOpen ? "is-open" : "is-collapsed"}`} aria-label="造型与材质选择">
+        <button
+          className="mobile-drawer-toggle"
+          type="button"
+          onClick={() => setMobileControlsOpen((value) => !value)}
+          aria-expanded={mobileControlsOpen}
+          aria-label={mobileControlsOpen ? "收起工具面板" : "展开工具面板"}
+        >
+          <span>{mobileControlsOpen ? "收起工具" : "工具"}</span>
+          <Icon name={mobileControlsOpen ? "chevron-up" : "chevron-down"} />
+        </button>
         <div className="dock-nav-start">
           <a
             className="icon-button"

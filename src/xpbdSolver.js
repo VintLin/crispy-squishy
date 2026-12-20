@@ -56,6 +56,7 @@ export class SoftBody {
     this.gradient = new Float64Array(12);
     this.influence = new Float64Array(this.cage.inverseMass.length);
     this.contact = null;
+    this.contacts = [];
     this.time = 0;
     this.safetyBackoffs = 0;
   }
@@ -76,10 +77,46 @@ export class SoftBody {
     this.plasticMemory.fill(0);
     this.previousPlasticMemory.fill(0);
     this.contact = null;
+    this.contacts = [];
     this.time = 0;
   }
 
   setContact(contact) {
+    this.setContacts(contact ? [contact] : []);
+  }
+
+  setContacts(contacts) {
+    if (!Array.isArray(contacts) || contacts.length === 0) {
+      this.contacts = [];
+      this.contact = null;
+      return;
+    }
+    const valid = contacts.filter(
+      (contact) =>
+        contact &&
+        [...contact.point, ...contact.normal, contact.intensity, contact.sustain ?? 0].every(Number.isFinite) &&
+        Math.hypot(...contact.normal) >= 0.5
+    );
+    if (valid.length === 0) {
+      this.contacts = [];
+      this.contact = null;
+      return;
+    }
+    this.contacts = valid.map((contact) => {
+      const len = Math.hypot(...contact.normal);
+      return {
+        point: [...contact.point],
+        normal: contact.normal.map((v) => v / len),
+        tangent: contact.tangent && contact.tangent.every(Number.isFinite) ? [...contact.tangent] : [0, 0, 0],
+        intensity: Math.max(0, Math.min(1, contact.intensity)),
+        sustain: Math.max(0, Math.min(1, contact.sustain ?? 0)),
+      };
+    });
+    this.contact = this.contacts.reduce((strongest, contact) =>
+      !strongest || contact.intensity > strongest.intensity ? contact : strongest, null);
+  }
+
+  setLegacyContact(contact) {
     if (
       contact &&
       (![...contact.point, ...contact.normal, contact.intensity, contact.sustain ?? 0].every(Number.isFinite) ||
@@ -101,6 +138,7 @@ export class SoftBody {
       intensity: Math.max(0, Math.min(1, contact.intensity)),
       sustain: Math.max(0, Math.min(1, contact.sustain ?? 0)),
     };
+    this.contacts = [this.contact];
   }
 
   step(h = FIXED_DT) {
@@ -120,7 +158,7 @@ export class SoftBody {
 
     for (let i = 0; i < p.length; i += 1) {
       if (this.plasticMode) {
-        if (this.contact) {
+        if (this.contacts.length > 0) {
           const disp = p[i] - rest[i];
           const nextPlastic = this.plasticMemory[i] + (0.86 * disp - this.plasticMemory[i]) * plasticCreep;
           this.plasticMemory[i] = Math.max(-0.72, Math.min(0.72, nextPlastic));
@@ -129,7 +167,7 @@ export class SoftBody {
           this.memory[i] =
             this.plasticMemory[i] + (this.memory[i] - this.plasticMemory[i]) * plasticSpringDecay;
         }
-      } else if (this.contact) {
+      } else if (this.contacts.length > 0) {
         this.memory[i] += (cfg.memoryFraction * (p[i] - rest[i]) - this.memory[i]) * creep;
       } else {
         this.memory[i] *= decay;
@@ -152,18 +190,18 @@ export class SoftBody {
       this.volumeTargets[t] = Math.max(volumes[t] * 0.4, volumes[t] + (v - volumes[t]) * comp);
     }
 
-    const contact = this.contact;
     const contactSize = Math.min(...this.cage.radii);
 
-    if (contact) {
+    this.influence.fill(0);
+    for (const contact of this.contacts) {
       for (let i = 0; i < mass.length; i += 1) {
         const dx = rest[i * 3] - contact.point[0];
         const dy = rest[i * 3 + 1] - contact.point[1];
         const dz = rest[i * 3 + 2] - contact.point[2];
         const d2 = dx * dx + dy * dy + dz * dz;
-        const radius =
-          contactSize * (0.65 + 0.48 * Math.sqrt(contact.intensity)) * (1 + 0.22 * (contact.sustain ?? 0));
-        this.influence[i] = Math.exp((-2.5 * d2) / (radius * radius));
+        const radius = contactSize * (0.65 + 0.48 * Math.sqrt(contact.intensity)) * (1 + 0.22 * contact.sustain);
+        const influence = Math.exp((-2.5 * d2) / (radius * radius));
+        this.influence[i] = Math.min(1, this.influence[i] + influence * contact.intensity * 0.72);
       }
     }
 
@@ -187,22 +225,24 @@ export class SoftBody {
         for (let a = 0; a < 3; a += 1) {
           p[j + a] += (this.targets[j + a] - p[j + a]) * tether;
         }
-        if (contact && this.influence[i] > 0.012) {
-          const w = this.influence[i];
-          const depth = contactSize * 0.65 * contact.intensity * w * (1 + 0.95 * (contact.sustain ?? 0));
-          const along =
-            (p[j] - rest[j]) * contact.normal[0] +
-            (p[j + 1] - rest[j + 1]) * contact.normal[1] +
-            (p[j + 2] - rest[j + 2]) * contact.normal[2];
-          const correction = Math.min(0, -depth - along) / (1 + cfg.contactCompliance / (h * h * w));
-          for (let a = 0; a < 3; a += 1) {
-            p[j + a] += contact.normal[a] * correction;
-          }
-          if (this.plasticMode && contact.tangent) {
-            const shear = 0.045 * w * (0.4 + contact.intensity);
-            p[j] += contact.tangent[0] * shear;
-            p[j + 1] += contact.tangent[1] * shear * 0.35;
-            p[j + 2] += contact.tangent[2] * shear;
+        if (this.contacts.length > 0 && this.influence[i] > 0.012) {
+          for (const contact of this.contacts) {
+            const dx = rest[j] - contact.point[0];
+            const dy = rest[j + 1] - contact.point[1];
+            const dz = rest[j + 2] - contact.point[2];
+            const radius = contactSize * (0.65 + 0.48 * Math.sqrt(contact.intensity)) * (1 + 0.22 * contact.sustain);
+            const w = Math.exp((-2.5 * (dx * dx + dy * dy + dz * dz)) / (radius * radius));
+            if (w <= 0.012) continue;
+            const depth = contactSize * 0.65 * contact.intensity * w * (1 + 0.95 * contact.sustain);
+            const along = (p[j] - rest[j]) * contact.normal[0] + (p[j + 1] - rest[j + 1]) * contact.normal[1] + (p[j + 2] - rest[j + 2]) * contact.normal[2];
+            const correction = Math.min(0, -depth - along) / (1 + cfg.contactCompliance / (h * h * w));
+            for (let a = 0; a < 3; a += 1) p[j + a] += contact.normal[a] * correction * 0.72;
+            if (this.plasticMode) {
+              const shear = 0.045 * w * (0.4 + contact.intensity);
+              p[j] += contact.tangent[0] * shear;
+              p[j + 1] += contact.tangent[1] * shear * 0.35;
+              p[j + 2] += contact.tangent[2] * shear;
+            }
           }
         }
         p[j + 1] = Math.max(0.035, p[j + 1]);

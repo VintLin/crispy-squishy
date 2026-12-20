@@ -8,10 +8,15 @@ export class SoundEngine {
     this.mode = "crispy";
     this.context = undefined;
     this.master = undefined;
+    this.compressor = undefined;
     this.noiseBuffer = undefined;
     this.nextPulse = 0;
+    this.nextCrack = 0;
+    this.nextMicroCreak = 0;
     this.wasPressed = false;
     this.mergedRatio = 0;
+    this.pressure = 0;
+    this.lastPressureAt = 0;
   }
 
   ensureContext() {
@@ -19,11 +24,21 @@ export class SoundEngine {
       const Audio = window.AudioContext ?? window.webkitAudioContext;
       if (!Audio) return false;
       this.context = new Audio();
-      this.master = this.context.createGain();
-      this.master.gain.value = 0.7;
-      this.master.connect(this.context.destination);
 
-      // Generate a 1.5s white noise buffer once for crisp crack & knead synthesis
+      // A gentle compressor keeps several simultaneous shard sounds comfortable
+      // on phone speakers when multiple fingers land at once.
+      this.master = this.context.createGain();
+      this.master.gain.value = 0.64;
+      this.compressor = this.context.createDynamicsCompressor();
+      this.compressor.threshold.value = -18;
+      this.compressor.knee.value = 10;
+      this.compressor.ratio.value = 5;
+      this.compressor.attack.value = 0.003;
+      this.compressor.release.value = 0.18;
+      this.master.connect(this.compressor);
+      this.compressor.connect(this.context.destination);
+
+      // Generate a 1.5s white noise buffer once for crack and knead synthesis.
       const length = Math.floor(this.context.sampleRate * 1.5);
       const buffer = this.context.createBuffer(1, length, this.context.sampleRate);
       const data = buffer.getChannelData(0);
@@ -65,7 +80,11 @@ export class SoundEngine {
 
   quiet() {
     this.wasPressed = false;
+    this.pressure = 0;
+    this.lastPressureAt = 0;
     this.nextPulse = 0;
+    this.nextCrack = 0;
+    this.nextMicroCreak = 0;
   }
 
   resume() {
@@ -74,9 +93,13 @@ export class SoundEngine {
     }
   }
 
+  isReady() {
+    return Boolean(this.enabled && this.context && this.context.state === "running" && !document.hidden);
+  }
+
   playCrackImpulse(delaySec, freq, gainPeak, duration) {
     const ctx = this.context;
-    if (!ctx || !this.noiseBuffer || ctx.state !== "running" || document.hidden) return;
+    if (!this.isReady() || !this.noiseBuffer) return;
     const now = ctx.currentTime + delaySec;
 
     const src = ctx.createBufferSource();
@@ -85,15 +108,15 @@ export class SoundEngine {
     const filter = ctx.createBiquadFilter();
     filter.type = "bandpass";
     filter.frequency.setValueAtTime(freq, now);
-    filter.Q.setValueAtTime(2.6, now);
+    filter.Q.setValueAtTime(2.8, now);
 
     const hp = ctx.createBiquadFilter();
     hp.type = "highpass";
-    hp.frequency.setValueAtTime(1200, now);
+    hp.frequency.setValueAtTime(1400, now);
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(gainPeak, now + 0.004);
+    env.gain.linearRampToValueAtTime(gainPeak, now + 0.0025);
     env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     src.connect(filter);
@@ -107,64 +130,57 @@ export class SoundEngine {
   }
 
   triggerMicroCreak() {
-    if (!this.enabled || !this.context || this.context.state !== "running" || document.hidden) return;
-    // Stage 1: delicate brittle stress-whitening tick right before rupture
-    this.playCrackImpulse(0, 4400 + Math.random() * 2200, 0.22, 0.018);
-  }
-
-  playShellThump(delaySec, peak) {
-    const ctx = this.context;
-    if (!ctx || ctx.state !== "running" || document.hidden) return;
-    const now = ctx.currentTime + delaySec;
-    const osc = ctx.createOscillator();
-    const env = ctx.createGain();
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(195 + Math.random() * 45, now);
-    osc.frequency.exponentialRampToValueAtTime(82, now + 0.042);
-    env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(peak, now + 0.004);
-    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
-    osc.connect(env);
-    env.connect(this.master);
-    osc.start(now);
-    osc.stop(now + 0.05);
+    if (!this.isReady()) return;
+    const now = this.context.currentTime;
+    if (now < this.nextMicroCreak) return;
+    this.nextMicroCreak = now + 0.045;
+    // A restrained high tick suggests stress in the glaze without sounding like
+    // a repeated digital click during a long drag.
+    this.playCrackImpulse(0, 4200 + Math.random() * 2400, 0.105, 0.024);
   }
 
   triggerCrack(count = 1) {
-    if (!this.enabled || !this.context || this.context.state !== "running" || document.hidden) return;
-    // Stage 2: crisp multi-band snap + short low-mid shell resonance thump
-    this.playShellThump(0, Math.min(0.24, 0.12 + count * 0.03));
-    const layers = Math.min(4, Math.max(1, count + 1));
+    if (!this.isReady()) return;
+    const now = this.context.currentTime;
+    if (now < this.nextCrack) return;
+    this.nextCrack = now + Math.max(0.075, 0.15 - count * 0.012);
+
+    const pressureScale = 0.82 + this.pressure * 0.18;
+    const embeddedScale = 1 - this.mergedRatio * 0.28;
+    // Fractures use only short high-frequency layers. There is deliberately no
+    // tonal impact layer, so a crack cannot turn into a drum-like thump.
+    const layers = Math.min(3, Math.max(1, count + 1));
     for (let i = 0; i < layers; i += 1) {
-      const delay = i * (0.016 + Math.random() * 0.02);
-      const freq = 2500 + Math.random() * 3200;
-      const peak = Math.max(0.2, 0.56 - i * 0.09);
-      const duration = 0.036 + Math.random() * 0.032;
+      const delay = i * (0.014 + Math.random() * 0.016);
+      const freq = 2400 + Math.random() * 3300;
+      const peak = (0.26 - i * 0.045) * pressureScale * embeddedScale;
+      const duration = 0.034 + Math.random() * 0.026;
       this.playCrackImpulse(delay, freq, peak, duration);
     }
   }
 
   playSoftSquish(intensity, released) {
     const ctx = this.context;
-    if (!ctx || !this.noiseBuffer || ctx.state !== "running" || document.hidden) return;
+    if (!this.isReady() || !this.noiseBuffer) return;
     const now = ctx.currentTime;
-    const duration = released ? 0.16 : 0.24 + 0.12 * intensity;
+    const duration = released ? 0.2 : 0.22 + 0.14 * intensity;
+    const dampedIntensity = intensity * (1 - this.mergedRatio * 0.16);
 
     const src = ctx.createBufferSource();
     src.buffer = this.noiseBuffer;
 
     const filter = ctx.createBiquadFilter();
     filter.type = "bandpass";
-    const startFreq = released ? 460 : 320 + intensity * 260;
-    const endFreq = released ? 280 : 220 + intensity * 140;
+    const startFreq = released ? 620 : 480 + dampedIntensity * 260;
+    const endFreq = released ? 320 : 320 + dampedIntensity * 150;
     filter.frequency.setValueAtTime(startFreq, now);
     filter.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
-    filter.Q.setValueAtTime(1.4, now);
+    filter.Q.setValueAtTime(0.75, now);
 
     const env = ctx.createGain();
-    const peak = released ? 0.07 : 0.06 + 0.14 * intensity;
+    const peak = released ? 0.032 : 0.028 + 0.07 * dampedIntensity;
     env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(peak, now + 0.03);
+    env.gain.linearRampToValueAtTime(peak, now + 0.035);
     env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     src.connect(filter);
@@ -174,33 +190,39 @@ export class SoundEngine {
     const offset = Math.random() * Math.max(0.1, this.noiseBuffer.duration - duration - 0.05);
     src.start(now, offset, duration + 0.02);
     src.stop(now + duration + 0.02);
+
   }
 
   update(pressure) {
     const ctx = this.context;
-    if (!this.enabled || !ctx || ctx.state !== "running" || document.hidden) return;
+    if (!this.isReady()) return;
     const now = ctx.currentTime;
-    const pressed = pressure > 0;
+    const rawPressure = Math.min(1, Math.max(0, pressure));
+    const deltaTime = this.lastPressureAt ? Math.min(0.1, Math.max(0.001, now - this.lastPressureAt)) : 1 / 60;
+    this.lastPressureAt = now;
+    const smoothing = 1 - Math.exp(-deltaTime / 0.045);
+    this.pressure += (rawPressure - this.pressure) * smoothing;
+
+    const pressed = rawPressure > 0.018;
     const released = this.wasPressed && !pressed;
     this.wasPressed = pressed;
     if (!pressed && !released) return;
     if (pressed && now < this.nextPulse) return;
 
-    const intensity = Math.min(1, Math.max(0, pressure));
-    const tactileGain = 0.82 + intensity * 0.18;
-    if (this.mode === "crispy") {
-      this.playSoftSquish(intensity * tactileGain, released);
-      // Stage 3: granular shard-on-shard rustle while pressing/dragging cracked glaze
-      if (pressed && Math.random() < 0.6) {
-        this.playCrackImpulse(0.008, 3200 + Math.random() * 2400, 0.11 * intensity * (1 + this.mergedRatio * 0.35), 0.026);
-        if (Math.random() < 0.5) {
-          this.playCrackImpulse(0.045, 3800 + Math.random() * 2000, 0.1 * intensity, 0.022);
+    const intensity = Math.min(1, Math.max(0, this.pressure));
+    const tactileGain = 0.84 + intensity * 0.16;
+    this.playSoftSquish(intensity * tactileGain, released);
+
+    if (this.mode === "crispy" && pressed) {
+      // Small shard friction is sparse and quiet. Actual fracture events use
+      // triggerCrack, so a long press does not turn into a stream of loud pops.
+      if (Math.random() < 0.48) {
+        this.playCrackImpulse(0.008, 3000 + Math.random() * 2400, 0.065 * intensity, 0.03);
+        if (intensity > 0.58 && Math.random() < 0.28) {
+          this.playCrackImpulse(0.038, 3600 + Math.random() * 1900, 0.052 * intensity, 0.026);
         }
       }
-      this.nextPulse = now + 0.2;
-    } else {
-      this.playSoftSquish(intensity * tactileGain, released);
-      this.nextPulse = now + 0.24;
     }
+    this.nextPulse = now + (released ? 0.12 : this.mode === "crispy" ? 0.18 : 0.22);
   }
 }

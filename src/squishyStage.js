@@ -361,20 +361,18 @@ export class SquishyStage {
     this.pressStart = 0;
     this.startY = 0;
     this.currentY = 0;
-    this.pointerPoint = null;
-    this.lastHitWorld = null;
-    this.dragTangent = [0, 0, 0];
     this.pointerNormal = [0, 1, 0];
     this.targetNormal = [0, 1, 0];
     this.haloEmbedding = null;
     this.pointer = { active: false, pressure: 0 };
+    this.pointerContacts = new Map();
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 40);
 
     this.body = new SoftBody(this.spec, item.shape);
     this.body.setPlasticMode(mode === "crispy");
-    this.surface = createEmbeddedSurface(this.body.cage, 34);
+    this.surface = createEmbeddedSurface(this.body.cage, 96);
     this.geometry = this.makeGeometry();
     this.visibleProbe = surfacePoint(this.surface, STANDARD_PRESS.logicalPoint);
 
@@ -417,7 +415,7 @@ export class SquishyStage {
   addLightsAndFloor() {
     this.scene.add(new THREE.HemisphereLight("#fff9f1", "#8594b3", 1.05));
 
-    const key = new THREE.DirectionalLight("#fff5e8", 3.0);
+    const key = new THREE.DirectionalLight("#fff5e8", 2.5);
     key.position.set(-3.8, 4.8, 1.8);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
@@ -430,7 +428,7 @@ export class SquishyStage {
     key.shadow.radius = 3;
     this.scene.add(key);
 
-    const fill = new THREE.DirectionalLight("#e5eeff", 0.65);
+    const fill = new THREE.DirectionalLight("#e5eeff", 0.48);
     fill.position.set(3, 2.5, 4);
     this.scene.add(fill);
 
@@ -540,8 +538,21 @@ export class SquishyStage {
     const targetY = this.body.cage.radii[1] * 0.95;
     const isPaw = this.item.shape === "kitty-paw";
     const isBear = this.item.shape === "jelly-bear";
-    const camY = isPaw ? 3.15 : isBear ? 2.75 : 4.25;
-    const dist = isBear ? 5.85 : 5.3;
+    const isPortrait = this.camera.aspect < 0.85;
+    this.camera.fov = isPortrait ? 42 : 36;
+    this.camera.updateProjectionMatrix();
+    const camY = isPortrait
+      ? isPaw
+        ? 3.45
+        : isBear
+          ? 3.15
+          : 3.7
+      : isPaw
+        ? 3.15
+        : isBear
+          ? 2.75
+          : 4.25;
+    const dist = (isBear ? 5.85 : 5.3) * (isPortrait ? 1.72 : 1);
     this.camera.position.set(
       Math.sin(this.angle) * dist,
       targetY + (camY - targetY),
@@ -599,7 +610,7 @@ export class SquishyStage {
   rebuildBody() {
     const next = new SoftBody(this.spec, this.item.shape);
     next.setPlasticMode(this.mode === "crispy");
-    const surface = createEmbeddedSurface(next.cage, 34);
+    const surface = createEmbeddedSurface(next.cage, 96);
     const oldGeometry = this.geometry;
 
     this.pointerUp();
@@ -1171,51 +1182,57 @@ export class SquishyStage {
     this.halo.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...normal));
   }
 
-  pointerDown(clientX, clientY) {
+  pointerDown(clientX, clientY, pointerId = 0) {
     const hit = this.hit(clientX, clientY);
     if (!hit) return false;
     this.held = true;
     this.keyboard = false;
     this.pointer.active = true;
-    this.pressStart = this.body.time;
-    this.startY = clientY;
-    this.currentY = clientY;
-    this.pointerPoint = hit.ref;
-    this.lastHitWorld = hit.world.clone();
-    this.dragTangent = [0, 0, 0];
-    this.pointerNormal = hit.normal;
-    this.targetNormal = hit.normal;
-    this.haloEmbedding = hit.embedding;
-    this.moveHalo(hit.world, hit.normal);
+    this.pointerContacts.set(pointerId, {
+      pressStart: this.body.time,
+      startY: clientY,
+      currentY: clientY,
+      pointerPoint: hit.ref,
+      lastHitWorld: hit.world.clone(),
+      dragTangent: [0, 0, 0],
+      pointerNormal: hit.normal,
+      targetNormal: hit.normal,
+      haloEmbedding: hit.embedding,
+      world: hit.world.clone(),
+    });
+    this.updateStrongestHalo();
     this.onState("pressing");
     return true;
   }
 
-  pointerMove(clientX, clientY) {
+  pointerMove(clientX, clientY, pointerId = 0) {
     if (!this.held || this.keyboard) return;
-    this.currentY = clientY;
+    const contact = this.pointerContacts.get(pointerId);
+    if (!contact) return;
+    contact.currentY = clientY;
     const hit = this.hit(clientX, clientY);
     if (hit) {
-      if (this.lastHitWorld) {
-        const dx = hit.world.x - this.lastHitWorld.x;
-        const dy = hit.world.y - this.lastHitWorld.y;
-        const dz = hit.world.z - this.lastHitWorld.z;
-        const n = this.pointerNormal;
+      if (contact.lastHitWorld) {
+        const dx = hit.world.x - contact.lastHitWorld.x;
+        const dy = hit.world.y - contact.lastHitWorld.y;
+        const dz = hit.world.z - contact.lastHitWorld.z;
+        const n = contact.pointerNormal;
         const dot = dx * n[0] + dy * n[1] + dz * n[2];
         const tx = Math.max(-0.5, Math.min(0.5, (dx - dot * n[0]) * 6));
         const ty = Math.max(-0.5, Math.min(0.5, (dy - dot * n[1]) * 6));
         const tz = Math.max(-0.5, Math.min(0.5, (dz - dot * n[2]) * 6));
-        this.dragTangent = [
-          this.dragTangent[0] * 0.45 + tx * 0.55,
-          this.dragTangent[1] * 0.45 + ty * 0.55,
-          this.dragTangent[2] * 0.45 + tz * 0.55,
+        contact.dragTangent = [
+          contact.dragTangent[0] * 0.45 + tx * 0.55,
+          contact.dragTangent[1] * 0.45 + ty * 0.55,
+          contact.dragTangent[2] * 0.45 + tz * 0.55,
         ];
       }
-      this.lastHitWorld = hit.world.clone();
-      this.pointerPoint = hit.ref;
-      this.targetNormal = hit.normal;
-      this.haloEmbedding = hit.embedding;
-      this.moveHalo(hit.world, this.pointerNormal);
+      contact.lastHitWorld = hit.world.clone();
+      contact.world = hit.world.clone();
+      contact.pointerPoint = hit.ref;
+      contact.targetNormal = hit.normal;
+      contact.haloEmbedding = hit.embedding;
+      this.updateStrongestHalo();
     }
   }
 
@@ -1225,35 +1242,47 @@ export class SquishyStage {
     this.pointer.active = true;
     this.pressStart = this.body.time;
     this.haloEmbedding = this.visibleProbe;
+    this.pointerContacts.clear();
     this.onState("pressing");
   }
 
-  pointerUp() {
-    this.held = false;
-    this.keyboard = false;
-    this.pointer.active = false;
+  pointerUp(pointerId = null) {
+    if (pointerId === null || this.keyboard) {
+      this.pointerContacts.clear();
+      this.keyboard = false;
+    } else {
+      this.pointerContacts.delete(pointerId);
+    }
+    this.held = this.keyboard || this.pointerContacts.size > 0;
+    this.pointer.active = this.held;
     this.pointer.pressure = 0;
-    this.pointerPoint = null;
-    this.lastHitWorld = null;
-    this.dragTangent = [0, 0, 0];
-    this.body.setContact(null);
-    this.halo.visible = false;
-    this.haloEmbedding = null;
-    this.onState("released");
+    this.body.setContacts([]);
+    if (!this.held) {
+      this.halo.visible = false;
+      this.haloEmbedding = null;
+      this.onState("released");
+    } else {
+      this.updateStrongestHalo();
+    }
   }
 
   getBeadContactInfo() {
     if (!this.held || !this.body.contact) return null;
-    const world = this.lastHitWorld
-      ? [this.lastHitWorld.x, this.lastHitWorld.y, this.lastHitWorld.z]
-      : this.body.contact.point;
     return {
       active: true,
-      world,
+      world: this.body.contact.point,
       normal: this.body.contact.normal,
       intensity: this.body.contact.intensity,
-      tangent: this.dragTangent,
+      tangent: this.body.contact.tangent,
     };
+  }
+
+  updateStrongestHalo() {
+    const contacts = [...this.pointerContacts.values()];
+    const strongest = contacts.sort((a, b) => b.currentY - b.startY)[0];
+    if (!strongest) return;
+    this.haloEmbedding = strongest.haloEmbedding;
+    this.moveHalo(strongest.world, strongest.pointerNormal);
   }
 
   refreshSurface(dt = 1 / 60) {
@@ -1290,35 +1319,40 @@ export class SquishyStage {
           const age = this.body.time - this.pressStart;
           if (this.keyboard) {
             this.body.setContact(standardContact(this.body.cage, age));
-          } else if (this.pointerPoint) {
-            const blend = 1 - Math.exp(-FIXED_DT / 0.12);
-            const n = this.pointerNormal.map((v, i) => v + (this.targetNormal[i] - v) * blend);
-            const length = Math.hypot(...n) || 1;
-            this.pointerNormal = n.map((v) => v / length);
-            this.body.setContact({
-              point: this.pointerPoint,
-              normal: this.pointerNormal,
-              tangent: this.dragTangent,
-              intensity: pressureAt(age, (this.currentY - this.startY) / 220),
-              sustain: sustainedPressureAt(age),
-            });
+          } else if (this.pointerContacts.size > 0) {
+            const contacts = [];
+            for (const contact of this.pointerContacts.values()) {
+              const blend = 1 - Math.exp(-FIXED_DT / 0.12);
+              const n = contact.pointerNormal.map((v, i) => v + (contact.targetNormal[i] - v) * blend);
+              const length = Math.hypot(...n) || 1;
+              contact.pointerNormal = n.map((v) => v / length);
+              const contactAge = this.body.time - contact.pressStart;
+              contacts.push({
+                point: contact.pointerPoint,
+                normal: contact.pointerNormal,
+                tangent: contact.dragTangent,
+                intensity: pressureAt(contactAge, (contact.currentY - contact.startY) / 220),
+                sustain: sustainedPressureAt(contactAge),
+              });
+              contact.dragTangent = contact.dragTangent.map((v) => v * 0.92);
+            }
+            this.body.setContacts(contacts);
           }
         }
-        this.dragTangent[0] *= 0.92;
-        this.dragTangent[1] *= 0.92;
-        this.dragTangent[2] *= 0.92;
         this.body.step();
-        if (this.crispyShell && this.body.contact) {
-          const res = this.crispyShell.applyContact(
-            this.body.contact.point,
-            this.body.contact.normal,
-            this.body.contact.intensity,
-            FIXED_DT,
-            this.dragTangent
-          );
-          crackedCountThisFrame += res.newlyCrackedCount;
-          if (res.microCreaked) microCreakedThisFrame = true;
-          this.onMergedChange?.(res.mergedRatio);
+        if (this.crispyShell && this.body.contacts.length > 0) {
+          for (const contact of this.body.contacts) {
+            const res = this.crispyShell.applyContact(
+              contact.point,
+              contact.normal,
+              contact.intensity,
+              FIXED_DT,
+              contact.tangent
+            );
+            crackedCountThisFrame += res.newlyCrackedCount;
+            if (res.microCreaked) microCreakedThisFrame = true;
+            this.onMergedChange?.(res.mergedRatio);
+          }
         }
       });
       this.refreshSurface(dt);
@@ -1344,7 +1378,7 @@ export class SquishyStage {
       this.onMicroCreak?.();
     }
 
-    const intensity = this.body.contact?.intensity ?? 0;
+    const intensity = this.body.contacts.reduce((sum, contact) => Math.min(1, sum + contact.intensity * 0.7), 0);
     this.pointer.pressure = intensity;
     this.soundFeedback?.(intensity);
 

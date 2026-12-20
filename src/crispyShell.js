@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
-const CELL_COUNT = 148;
-const SHELL_THICKNESS = 0.054;
-const SHELL_EMBED_BASE = -0.006;
+const CELL_COUNT = 64;
+const SHELL_THICKNESS = 0.034;
+const SHELL_EMBED_BASE = -0.003;
 
 function seededRandom(seedStart) {
   let seed = seedStart >>> 0;
@@ -134,7 +134,7 @@ export class CrispyShell {
     this.isBoundaryVert = new Uint8Array(surface.rest.length / 3);
     this.doughMix = new Float32Array(surface.rest.length / 3);
     this.speckleNoise = new Float32Array(surface.rest.length / 3);
-    this.shellColorDirty = false;
+    this.shellColorDirty = true;
 
     const rand = seededRandom(4207);
     for (let i = 0; i < this.speckleNoise.length; i += 1) {
@@ -250,7 +250,7 @@ export class CrispyShell {
 
     this.smoothNeighbors = new Array(vertCount).fill(null);
     for (const [v, neigh] of boundaryAdj) {
-      if (vertCells[v].size === 2 && neigh.size === 2) {
+      if (neigh.size >= 2) {
         this.smoothNeighbors[v] = [...neigh];
       }
     }
@@ -269,8 +269,9 @@ export class CrispyShell {
       return [(Math.atan2(lz, lx) / (2 * Math.PI) + 0.5) * 3, ((ly + 1) / 2) * 3];
     };
 
-    const wallTopColor = this.fractureColor;
-    const wallBotColor = this.fractureColor.clone().lerp(this.shellColor, 0.28).multiplyScalar(0.84);
+    // Broken glaze keeps a tint of the original shell so cracks read as food texture.
+    const wallTopColor = this.fractureColor.clone().lerp(this.shellColor, 0.88);
+    const wallBotColor = this.fractureColor.clone().lerp(this.doughColor, 0.78).multiplyScalar(0.9);
 
     for (let s = 0; s < CELL_COUNT; s += 1) {
       const tris = cellTris[s];
@@ -386,10 +387,14 @@ export class CrispyShell {
         wallBindings,
         buckleAxis: [1, 0, 0],
         hasBuckleAxis: false,
-        buckleStrength: 0.24 + rand() * 0.16,
+        buckleStrength: 0.18 + rand() * 0.11,
         hairline: 0,
         damage: 0,
         embed: 0,
+        secondary: 0,
+        liftDirection: [0, 1, 0],
+        pressDirection: [0, 0, 0],
+        tiltAmount: 0,
         slide: [0, 0, 0],
       });
     }
@@ -408,15 +413,15 @@ export class CrispyShell {
     this.topMaterial = new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
       vertexColors: true,
-      roughness: 0.26,
+      roughness: 0.62,
       roughnessMap: this.textures.roughnessMap,
       bumpMap: this.textures.bumpMap,
-      bumpScale: 0.008,
+      bumpScale: 0.009,
       metalness: 0,
-      clearcoat: 0.85,
-      clearcoatRoughness: 0.14,
+      clearcoat: 0.12,
+      clearcoatRoughness: 0.42,
       envMap: this.envMap,
-      envMapIntensity: 0.65,
+      envMapIntensity: 0.38,
       side: THREE.FrontSide,
     });
 
@@ -424,10 +429,10 @@ export class CrispyShell {
     this.wallMaterial = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       vertexColors: true,
-      roughness: 0.92,
+      roughness: 0.86,
       metalness: 0,
       bumpMap: this.textures.frostBump,
-      bumpScale: 0.015,
+      bumpScale: 0.012,
       side: THREE.FrontSide,
     });
 
@@ -567,7 +572,7 @@ export class CrispyShell {
       };
     }
 
-    const radius = 0.84;
+    const radius = 0.5;
     let newlyCrackedCount = 0;
     let microCreaked = false;
 
@@ -590,36 +595,59 @@ export class CrispyShell {
           }
           this.shellColorDirty = true;
         }
-        if (pressure > 0.21 || cell.hairline >= 0.86) {
+        if (pressure > 0.32 || cell.hairline >= 0.97) {
           cell.hairline = 1;
-          cell.damage = Math.min(1, 0.42 + 0.48 * falloff);
+          cell.damage = Math.min(1, 0.24 + 0.34 * falloff);
           this.shellColorDirty = true;
 
-          // Compute real crater buckling axis: radial × normal
-          // Rotating by +angle plunges inner edge DOWN into the crater and lifts outer edge UP!
-          if (!cell.hasBuckleAxis) {
-            const rx = d > 1e-3 ? dx / d : 1;
-            const ry = d > 1e-3 ? dy / d : 0;
-            const rz = d > 1e-3 ? dz / d : 0;
-            const nx = contactNormal[0];
-            const ny = contactNormal[1];
-            const nz = contactNormal[2];
-            let bx = ry * nz - rz * ny;
-            let by = rz * nx - rx * nz;
-            let bz = rx * ny - ry * nx;
-            const bLen = Math.hypot(bx, by, bz);
-            if (bLen > 1e-3) {
-              cell.buckleAxis = [bx / bLen, by / bLen, bz / bLen];
-              cell.hasBuckleAxis = true;
-            }
+          // Store the tangent direction from the fragment center toward the pressure point.
+          // The pressure-facing edge sinks and the opposite edge lifts as one flat shard.
+          const nx = contactNormal[0];
+          const ny = contactNormal[1];
+          const nz = contactNormal[2];
+          const nd = dx * nx + dy * ny + dz * nz;
+          let tx = dx - nd * nx;
+          let ty = dy - nd * ny;
+          let tz = dz - nd * nz;
+          const tLen = Math.hypot(tx, ty, tz);
+          if (tLen > 1e-3) {
+            // Reverse the center-to-contact vector so positive localPress points toward the finger.
+            tx = -tx / tLen;
+            ty = -ty / tLen;
+            tz = -tz / tLen;
+          } else {
+            tx = 1;
+            ty = 0;
+            tz = 0;
           }
+          cell.pressDirection = [tx, ty, tz];
+          cell.tiltAmount = Math.min(0.72, 0.24 + falloff * 0.38);
+          cell.hasBuckleAxis = true;
+          const liftLength = Math.hypot(contactNormal[0], contactNormal[1], contactNormal[2]) || 1;
+          cell.liftDirection = [
+            contactNormal[0] / liftLength,
+            contactNormal[1] / liftLength,
+            contactNormal[2] / liftLength,
+          ];
 
           newlyCrackedCount += 1;
           this.spawnTableCrumbs(cell.restCenter, contactNormal, falloff > 0.55 ? 3 : 2);
           this.spawnAdheredCrumbs(cell, 4);
         }
       } else {
-        cell.damage = Math.min(1, cell.damage + dt * 1.45 * falloff * (0.4 + intensity));
+        cell.damage = Math.min(1, cell.damage + dt * 1.05 * falloff * (0.35 + intensity));
+        if (cell.damage > 0.24 && pressure > 0.12) {
+          cell.embed = Math.min(0.86, cell.embed + dt * 0.42 * falloff * pressure);
+        }
+        if (cell.damage > 0.62 && pressure > 0.62) {
+          const previousSecondary = cell.secondary;
+          cell.secondary = Math.min(1, cell.secondary + dt * 1.8 * falloff * (pressure - 0.5));
+          if (previousSecondary < 0.32 && cell.secondary >= 0.32) {
+            this.spawnTableCrumbs(cell.restCenter, contactNormal, 3);
+            this.spawnAdheredCrumbs(cell, 2);
+            newlyCrackedCount += 1;
+          }
+        }
         const dragSpeed = Math.hypot(tangent[0], tangent[1], tangent[2]);
         if (dragSpeed > 0.06) {
           const dragFactor = Math.min(1, dragSpeed * 1.8);
@@ -629,7 +657,7 @@ export class CrispyShell {
           cell.slide[2] = Math.max(-0.1, Math.min(0.1, cell.slide[2] + tangent[2] * slipGain));
 
           if (cell.damage >= 0.5) {
-            cell.embed = Math.min(0.52, cell.embed + dt * 0.22 * falloff * dragFactor);
+            cell.embed = Math.min(0.86, cell.embed + dt * 0.34 * falloff * dragFactor);
           }
         }
       }
@@ -664,6 +692,14 @@ export class CrispyShell {
       cell.hairline = 0;
       cell.damage = 0;
       cell.embed = 0;
+      cell.secondary = 0;
+      cell.pressDirection[0] = 0;
+      cell.pressDirection[1] = 0;
+      cell.pressDirection[2] = 0;
+      cell.tiltAmount = 0;
+      cell.liftDirection[0] = 0;
+      cell.liftDirection[1] = 1;
+      cell.liftDirection[2] = 0;
       cell.hasBuckleAxis = false;
       cell.slide[0] = 0;
       cell.slide[1] = 0;
@@ -726,8 +762,8 @@ export class CrispyShell {
 
       // Stress whitening along crack boundaries
       if (shellColors) {
-        const edgeWhite = Math.min(1, hairline * 0.65 + damage * 0.35);
-        const bodyWhite = damage * 0.12;
+        const edgeWhite = Math.min(1, 0.08 + hairline * 0.42 + damage * 0.24);
+        const bodyWhite = damage * 0.08;
         if (this.baseVertColors) {
           for (let i = 0; i < count; i += 1) {
             const w = topIsEdge[i] ? edgeWhite : bodyWhite;
@@ -737,9 +773,10 @@ export class CrispyShell {
             const sb = this.baseVertColors[orig + 2];
             const o = (topStart + i) * 3;
             const mix = w * 0.62;
-            shellColors[o] = sr + (1 - sr) * mix;
-            shellColors[o + 1] = sg + (1 - sg) * mix;
-            shellColors[o + 2] = sb + (1 - sb) * mix;
+            const grain = (this.speckleNoise[orig / 3] - 0.5) * 0.035 * (1 - w);
+            shellColors[o] = Math.max(0, Math.min(1, sr + grain + (1 - sr) * mix));
+            shellColors[o + 1] = Math.max(0, Math.min(1, sg + grain + (1 - sg) * mix));
+            shellColors[o + 2] = Math.max(0, Math.min(1, sb + grain + (1 - sb) * mix));
           }
         } else {
           const sr = this.shellColor.r;
@@ -759,20 +796,22 @@ export class CrispyShell {
       }
 
       const intact = damage === 0 && hairline === 0;
-      const smoothBlend = damage > 0 ? Math.min(1, damage * 2.2) : hairline * 0.5;
+      const smoothBlend = damage > 0 ? 1 : hairline * 0.5;
       const shrink =
         damage > 0
-          ? 0.072 * damage + 0.15 * embed
+          ? 0.055 * damage + 0.16 * embed
           : hairline > 0
-            ? 0.02 * hairline
+            ? 0.024 * hairline
             : 0;
       const keep = 1 - shrink;
-      const buckleAngle = damage > 0 ? damage * (1 - embed * 0.7) * cell.buckleStrength : 0;
+      const tiltAmount = damage > 0
+        ? cell.tiltAmount * damage * Math.max(0, 1 - embed / 0.86) * (1 - cell.secondary * 0.35)
+        : 0;
       const topH =
         damage > 0
-          ? SHELL_THICKNESS * (1 - 0.48 * embed) + 0.012 * damage * (1 - embed)
-          : SHELL_THICKNESS + 0.003 * hairline;
-      const botH = damage > 0 ? SHELL_EMBED_BASE - 0.008 * embed : SHELL_EMBED_BASE;
+          ? SHELL_THICKNESS * (1 - 0.78 * embed) + 0.009 * damage * (1 - embed)
+          : SHELL_THICKNESS + 0.002 * hairline;
+      const botH = damage > 0 ? SHELL_EMBED_BASE - 0.01 * embed : SHELL_EMBED_BASE;
 
       const [ax, ay, az] = cell.buckleAxis;
 
@@ -784,11 +823,19 @@ export class CrispyShell {
         if (smoothBlend <= 0) return [ox, oy, oz];
         const pair = this.smoothNeighbors[orig];
         if (!pair) return [ox, oy, oz];
-        const a = pair[0] * 3;
-        const b = pair[1] * 3;
-        const sx = ox * 0.4 + (innerPositions[a] + innerPositions[b]) * 0.3;
-        const sy = oy * 0.4 + (innerPositions[a + 1] + innerPositions[b + 1]) * 0.3;
-        const sz = oz * 0.4 + (innerPositions[a + 2] + innerPositions[b + 2]) * 0.3;
+        let ax = 0;
+        let ay = 0;
+        let az = 0;
+        for (const neighbor of pair) {
+          const ni = neighbor * 3;
+          ax += innerPositions[ni];
+          ay += innerPositions[ni + 1];
+          az += innerPositions[ni + 2];
+        }
+        const neighborWeight = 0.76 / pair.length;
+        const sx = ox * 0.24 + ax * neighborWeight;
+        const sy = oy * 0.24 + ay * neighborWeight;
+        const sz = oz * 0.24 + az * neighborWeight;
         return [
           ox + (sx - ox) * smoothBlend,
           oy + (sy - oy) * smoothBlend,
@@ -811,15 +858,20 @@ export class CrispyShell {
           return;
         }
 
-        let rx = (px - cx) * keep;
-        let ry = (py - cy) * keep;
-        let rz = (pz - cz) * keep;
-        if (Math.abs(buckleAngle) > 1e-4) {
-          [rx, ry, rz] = rotateAroundAxis(rx, ry, rz, ax, ay, az, buckleAngle);
-        }
-        out[outIdx] = cx + rx + slide[0] * (1 - embed) + nx * h;
-        out[outIdx + 1] = cy + ry + slide[1] * (1 - embed) + ny * h;
-        out[outIdx + 2] = cz + rz + slide[2] * (1 - embed) + nz * h;
+        const edgeRelax = 1;
+        const edgeKeep = keep;
+        let rx = (px - cx) * edgeKeep;
+        let ry = (py - cy) * edgeKeep;
+        let rz = (pz - cz) * edgeKeep;
+        const localPress =
+          (px - cx) * cell.pressDirection[0] +
+          (py - cy) * cell.pressDirection[1] +
+          (pz - cz) * cell.pressDirection[2];
+        // Positive localPress points toward the finger, so it moves down into the filling.
+        const tiltOffset = -localPress * tiltAmount;
+        out[outIdx] = cx + rx + slide[0] * (1 - embed) + nx * (h + tiltOffset);
+        out[outIdx + 1] = cy + ry + slide[1] * (1 - embed) + ny * (h + tiltOffset);
+        out[outIdx + 2] = cz + rz + slide[2] * (1 - embed) + nz * (h + tiltOffset);
       };
 
       for (let i = 0; i < count; i += 1) {
